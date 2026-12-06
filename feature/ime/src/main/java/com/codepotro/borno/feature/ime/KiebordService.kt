@@ -738,6 +738,9 @@ class KiebordService : InputMethodService() {
                 layoutRepo.getAvailableLayouts().map { it.id }.toSet()
             }
 
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.codepotro.borno.feature.ime.ui.LocalResetOneShotShift provides ::resetOneShotShiftIfNeeded
+            ) {
             KiebordTheme(colorScheme = colorScheme) {
                 if (compactHardwareMode) {
                     HardwareKeyboardBar(
@@ -961,6 +964,7 @@ class KiebordService : InputMethodService() {
                     onThemeToggle = ::openThemeSettings
                 )
                 }
+            }
             }
         }
         return composeView
@@ -2513,6 +2517,12 @@ class KiebordService : InputMethodService() {
         }
     }
 
+    private fun resetOneShotShiftIfNeeded() {
+        if (shiftState == ShiftState.ONE_SHOT) {
+            shiftState = ShiftState.UNSHIFTED
+        }
+    }
+
     private fun handleKeyLongPress(key: KeyDef) {
         if (key.type == KeyType.SWITCH_LANGUAGE || key.type == KeyType.EMOJI) {
             return
@@ -2524,62 +2534,29 @@ class KiebordService : InputMethodService() {
             handleLongPressDelete()
             return
         }
-        val ic = currentInputConnection ?: return
+        if (currentInputConnection == null) return
         val currentShiftState = if (!activeLayout.hasShiftKey() || isDedicatedNumberKey(key)) ShiftState.UNSHIFTED else shiftState
-        val currentMoreKeys = key.moreKeys(currentShiftState)
+        val currentMoreKeys = key.moreKeys(
+            currentShiftState,
+            includePrimaryShortcuts = preferencesState.longPressPrimaryShortcutsEnabled,
+            primaryShortcutsSecondary = preferencesState.longPressPrimaryShortcutsSecondary
+        ).filterNot { it.startsWith("ACTION_") || it.startsWith("action:") }
         val currentFlickUp = key.flickUp(currentShiftState)
         val charToInsert = when {
             currentMoreKeys.isNotEmpty() -> currentMoreKeys.first()
             !currentFlickUp.isNullOrEmpty() -> currentFlickUp
-            key.type == KeyType.CHARACTER -> key.textToCommit(currentShiftState)
             else -> ""
         }
         if (charToInsert.isEmpty()) return
 
-        val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
-        val isPass = InputModeResolver.isPasswordField(editorInfo)
-        val isDirect = isPass || PredefinedLayouts.isNumberLayout(activeLayout.id) ||
-                (InputModeResolver.isDirectCommit(editorInfo) && !isTransliterationLayout())
-        if (isDirect) {
-            finishComposing()
-            try {
-                if (editorInfo?.inputType == InputType.TYPE_NULL) {
-                    for (c in charToInsert) sendKeyChar(c)
-                } else {
-                    ic.beginBatchEdit()
-                    ic.commitText(charToInsert, 1)
-                    ic.endBatchEdit()
-                }
-            } catch (_: Exception) {
-                try { for (c in charToInsert) sendKeyChar(c) } catch (_: Exception) {}
-            }
-            activeSuggestions = emptyList()
-            return
-        }
-
-        if (isTransliterationLayout() && (isTransliterableChar(charToInsert) || isBengaliOrModifier(charToInsert) || isExtraCompositionChar(charToInsert))) {
-            val translitMgr = getTransliterationManager()
-            ic.beginBatchEdit()
-            try {
-                if (!translitMgr.isComposing && composingBuffer.isNotEmpty()) {
-                    ic.finishComposingText()
-                    clearComposingState()
-                }
-                if (!translitMgr.isComposing && shouldRemoveSpaceBeforePunctuation(charToInsert)) {
-                    val textBefore = ic.getTextBeforeCursor(1, 0)
-                    if (textBefore != null && textBefore.endsWith(" ")) {
-                        ic.deleteSurroundingText(1, 0)
-                    }
-                }
-                translitMgr.handleCharacter(charToInsert)
-            } finally {
-                ic.endBatchEdit()
-            }
-        } else {
-            finishComposing()
-            commitCharacterWithPunctuationHandling(ic, charToInsert)
-        }
-        updateSuggestions()
+        handleKeyTap(
+            KeyDef(
+                label = charToInsert,
+                commitText = charToInsert,
+                shiftedCommitText = charToInsert,
+                type = KeyType.CHARACTER
+            )
+        )
     }
 
     private var isSwipeDeleting = false
