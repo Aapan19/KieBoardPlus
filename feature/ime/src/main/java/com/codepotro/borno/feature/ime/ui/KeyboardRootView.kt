@@ -893,6 +893,8 @@ fun KeyboardRootView(
             isToolsDrawerOpen = false
             isToolbarOptionsVisible = false
             isEmojiOpen = false
+            isEmojiSearchOpen = false
+            emojiSearchQuery = ""
             isTextEditOpen = false
             isClipboardOpen = false
             undoActionPillState = null

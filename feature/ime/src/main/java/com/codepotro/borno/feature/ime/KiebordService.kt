@@ -1,10 +1,12 @@
 package com.codepotro.borno.feature.ime
 
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import kotlin.math.roundToInt
@@ -97,6 +99,7 @@ class KiebordService : InputMethodService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private lateinit var preferencesRepo: KiebordPreferencesRepository
+    private var userUnlockedReceiver: BroadcastReceiver? = null
     private var preferencesState by mutableStateOf(KiebordPreferences())
     private var currentEditorInfoState by mutableStateOf<EditorInfo?>(null)
     private lateinit var voiceInputManager: VoiceInputManager
@@ -304,6 +307,7 @@ class KiebordService : InputMethodService() {
     private var selectionAnchor: Int? = null
     private var selectionCursor: Int? = null
     private var inputSessionId by mutableIntStateOf(0)
+    private var resetPanelsOnNextShow = false
     private var lastDeletedBatchState by mutableStateOf<String?>(null)
     private var isBornoEasyKarMode by mutableStateOf(false)
     private var bornoEasyTypedCluster by mutableStateOf("")
@@ -488,7 +492,7 @@ class KiebordService : InputMethodService() {
         hardwareKeyboardDetector.start()
 
         val cachedLayoutId = try {
-            getSharedPreferences("kiebord_runtime", Context.MODE_PRIVATE)
+            preferencesRepo.getRuntimePreferences()
                 .getString("last_active_layout_id", null)
         } catch (_: Exception) { null }
         if (cachedLayoutId != null) {
@@ -512,46 +516,79 @@ class KiebordService : InputMethodService() {
 
         serviceScope.launch {
             preferencesRepo.preferencesFlow.collect { prefs ->
-                preferencesState = prefs
-                clipboardManager.updateAutoDeletePolicy(
-                    enabled = prefs.autoDeleteRecentClips,
-                    durationHours = prefs.autoDeleteRecentClipsDurationHours
-                )
-                (transliterationManager as? GenericTransliterationManager)?.isAutoCorrectEnabled = prefs.phoneticAutoCorrect
-                val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                colorScheme = com.codepotro.borno.theme.ThemeRepository.getInstance(this@KiebordService).getColorScheme(prefs.theme, this@KiebordService, isDark = isDark)
-                syncNavigationBarAppearance()
-                val availableMeta = layoutRepo.getAvailableLayouts().map { it.id }.toSet()
-                val enabledIds = prefs.enabledLayoutIds.toList().filter { id ->
-                    id in availableMeta || id == KiebordPreferences.LAYOUT_AR_ARABIC
-                }.ifEmpty { listOf(KiebordPreferences.LAYOUT_EN_QWERTY) }
-
-                val targetPrimaryId = if (enabledIds.contains(prefs.primaryLayoutId)) {
-                    prefs.primaryLayoutId
-                } else {
-                    enabledIds.first()
-                }
-
-                val targetPrimary = layoutRepo.getLayout(targetPrimaryId)
-                if (primaryAlphaLayout.id != targetPrimary.id || !enabledIds.contains(primaryAlphaLayout.id)) {
-                    shiftState = ShiftState.UNSHIFTED
-                    lastShiftTapTime = 0L
-                    primaryAlphaLayout = targetPrimary
-                    ensureLayoutProcessorInitialized(targetPrimary)
-                    if (!isSymbolsMode) {
-                        activeLayout = targetPrimary
-                    }
-                    updateAutoCapitalizationState()
-                }
-                try {
-                    getSharedPreferences("kiebord_runtime", Context.MODE_PRIVATE)
-                        .edit()
-                        .putString("last_active_layout_id", primaryAlphaLayout.id)
-                        .apply()
-                } catch (_: Exception) {}
-                updateSuggestions()
+                applyPreferences(prefs)
             }
         }
+
+        if (!KiebordPreferencesRepository.isUserUnlocked(this)) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    if (intent?.action != Intent.ACTION_USER_UNLOCKED) return
+                    try {
+                        unregisterReceiver(this)
+                    } catch (_: Exception) {}
+                    userUnlockedReceiver = null
+                    clipboardManager.reloadAfterUnlock()
+                    preferencesRepo.onUserUnlocked()
+                    layoutRepo.invalidateCache()
+                    com.codepotro.borno.theme.ThemeRepository.getInstance(this@KiebordService).reloadCustomThemes()
+                    applyPreferences(preferencesState)
+                }
+            }
+            userUnlockedReceiver = receiver
+            val filter = IntentFilter(Intent.ACTION_USER_UNLOCKED)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    registerReceiver(receiver, filter)
+                }
+            } catch (_: Exception) {
+                userUnlockedReceiver = null
+            }
+        }
+    }
+
+    private fun applyPreferences(prefs: KiebordPreferences) {
+        preferencesState = prefs
+        clipboardManager.updateAutoDeletePolicy(
+            enabled = prefs.autoDeleteRecentClips,
+            durationHours = prefs.autoDeleteRecentClipsDurationHours
+        )
+        (transliterationManager as? GenericTransliterationManager)?.isAutoCorrectEnabled = prefs.phoneticAutoCorrect
+        val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        colorScheme = com.codepotro.borno.theme.ThemeRepository.getInstance(this@KiebordService).getColorScheme(prefs.theme, this@KiebordService, isDark = isDark)
+        syncNavigationBarAppearance()
+        val availableMeta = layoutRepo.getAvailableLayouts().map { it.id }.toSet()
+        val enabledIds = prefs.enabledLayoutIds.toList().filter { id ->
+            id in availableMeta || id == KiebordPreferences.LAYOUT_AR_ARABIC
+        }.ifEmpty { listOf(KiebordPreferences.LAYOUT_EN_QWERTY) }
+
+        val targetPrimaryId = if (enabledIds.contains(prefs.primaryLayoutId)) {
+            prefs.primaryLayoutId
+        } else {
+            enabledIds.first()
+        }
+
+        val targetPrimary = layoutRepo.getLayout(targetPrimaryId)
+        if (primaryAlphaLayout.id != targetPrimary.id || !enabledIds.contains(primaryAlphaLayout.id)) {
+            shiftState = ShiftState.UNSHIFTED
+            lastShiftTapTime = 0L
+            primaryAlphaLayout = targetPrimary
+            ensureLayoutProcessorInitialized(targetPrimary)
+            if (!isSymbolsMode) {
+                activeLayout = targetPrimary
+            }
+            updateAutoCapitalizationState()
+        }
+        try {
+            preferencesRepo.getRuntimePreferences()
+                .edit()
+                .putString("last_active_layout_id", primaryAlphaLayout.id)
+                .apply()
+        } catch (_: Exception) {}
+        updateSuggestions()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -972,6 +1009,10 @@ class KiebordService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        if (resetPanelsOnNextShow) {
+            resetPanelsOnNextShow = false
+            inputSessionId++
+        }
         lifecycleOwner.onStart()
         syncNavigationBarAppearance()
         window?.window?.decorView?.let { ViewCompat.requestApplyInsets(it) }
@@ -1031,6 +1072,7 @@ class KiebordService : InputMethodService() {
         stopVoiceTypingSession()
         finishComposing()
         lastDeletedBatchState = null
+        resetPanelsOnNextShow = true
         super.onWindowHidden()
         navBarInsetBottomPx = 0
         lifecycleOwner.onStop()
@@ -1066,7 +1108,7 @@ class KiebordService : InputMethodService() {
             id in availableMeta || id == KiebordPreferences.LAYOUT_AR_ARABIC
         }.ifEmpty { listOf(KiebordPreferences.LAYOUT_EN_QWERTY) }
         val cachedLayoutId = try {
-            getSharedPreferences("kiebord_runtime", Context.MODE_PRIVATE)
+            preferencesRepo.getRuntimePreferences()
                 .getString("last_active_layout_id", null)
         } catch (_: Exception) { null }
         val resolvedLayoutId = when {
@@ -1400,6 +1442,10 @@ class KiebordService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        try {
+            userUnlockedReceiver?.let { unregisterReceiver(it) }
+            userUnlockedReceiver = null
+        } catch (_: Exception) {}
         if (::hardwareKeyboardDetector.isInitialized) {
             hardwareKeyboardDetector.stop()
         }
@@ -1535,7 +1581,7 @@ class KiebordService : InputMethodService() {
         }
         updateAutoCapitalizationState()
         try {
-            getSharedPreferences("kiebord_runtime", Context.MODE_PRIVATE)
+            preferencesRepo.getRuntimePreferences()
                 .edit()
                 .putString("last_active_layout_id", layoutId)
                 .apply()
@@ -2132,12 +2178,30 @@ class KiebordService : InputMethodService() {
                 }
             }
             KeyType.DELETE -> {
-                if (shiftState == ShiftState.ONE_SHOT) {
-                    shiftState = ShiftState.UNSHIFTED
-                }
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
                 val isDirect = isPass || InputModeResolver.isDirectCommit(editorInfo) || PredefinedLayouts.isNumberLayout(activeLayout.id)
+
+                // Backspace in an already-empty field: there is nothing to delete, so leave the
+                // keyboard exactly as it is. Without this, shift was switched off and then
+                // re-evaluated, which made the keys (and the space/enter labels) flicker to
+                // capitals on every tap.
+                if (!isDirect &&
+                    composingBuffer.isEmpty() &&
+                    lastGestureCommittedWord.isEmpty() &&
+                    !(isTransliterationLayout() && getTransliterationManager().isComposing)
+                ) {
+                    val before = try { ic.getTextBeforeCursor(1, 0) } catch (_: Exception) { null }
+                    val selected = try { ic.getSelectedText(0) } catch (_: Exception) { null }
+                    if (before != null && before.isEmpty() && selected.isNullOrEmpty()) {
+                        activeSuggestions = emptyList()
+                        return
+                    }
+                }
+
+                if (shiftState == ShiftState.ONE_SHOT) {
+                    shiftState = ShiftState.UNSHIFTED
+                }
 
                 val selectedText = ic.getSelectedText(0)
                 if (!selectedText.isNullOrEmpty()) {
