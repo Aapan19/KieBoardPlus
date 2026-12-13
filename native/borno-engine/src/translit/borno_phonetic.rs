@@ -243,6 +243,16 @@ impl BornoPhonetic {
                 continue;
             }
 
+            // Treat m as a phola only immediately after a consonant. After a
+            // vowel it must remain the ordinary consonant ম (e.g. ami -> আমি).
+            if token == "m" && last_type == PrevTokenType::Consonant {
+                output.push_str(HOSHONTO);
+                output.push_str("ম");
+                last_type = PrevTokenType::Consonant;
+                i += 1;
+                continue;
+            }
+
             if let Some(val) = phola_map.get(token) {
                 if last_type == PrevTokenType::Consonant {
                     if token == "y" || token == "z" || token == "Z" {
@@ -709,7 +719,7 @@ impl BornoPhonetic {
 
     fn build_phola_map() -> HashMap<&'static str, &'static str> {
         HashMap::from([
-            ("y", "য"), ("z", "য"), ("Z", "য"), ("r", "র"), ("w", "ব"), ("m", "ম")
+            ("y", "য"), ("z", "য"), ("Z", "য"), ("r", "র"), ("w", "ব")
         ])
     }
 
