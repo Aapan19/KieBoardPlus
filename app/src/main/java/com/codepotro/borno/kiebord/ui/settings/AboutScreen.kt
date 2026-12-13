@@ -54,8 +54,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.codepotro.borno.kiebord.R
 
-private const val GITHUB_REPO_URL = "https://github.com/JayedAhsan/KieBoard+"
-private const val GITHUB_ISSUES_URL = "https://github.com/JayedAhsan/KieBoard+/issues"
+private const val GITHUB_REPO_URL = "https://github.com/Aapan19/Kiebord"
+private const val GITHUB_ISSUES_URL = "https://github.com/Aapan19/Kiebord/issues"
 private const val SUPPORT_URL = "https://jayed.me/support-kiebord"
 
 private data class OpenSourceLib(
