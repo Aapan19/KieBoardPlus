@@ -414,6 +414,23 @@ impl BornoPhonetic {
                             }
                         }
 
+                        // Prefer the explicit ri vowel sign over a shorter
+                        // conjunct ending in r (kri -> কৃ, krri -> ক্রি).
+                        if l > 1 && segment.ends_with('r') && i + l < len {
+                            if let Some(next_one) = text.get(i + l..i + l + 1) {
+                                if next_one == "i" && keys_set.contains("ri") {
+                                    if let Some(shorter) = segment.get(0..l - 1) {
+                                        if keys_set.contains(shorter) {
+                                            tokens.push(shorter);
+                                            i += l - 1;
+                                            matched = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         // Lookahead collision resolver for 'T' followed by 'H'
                         if l > 1 && segment.ends_with('T') && i + l < len {
                             if let Some(next_one) = text.get(i + l..i + l + 1) {
