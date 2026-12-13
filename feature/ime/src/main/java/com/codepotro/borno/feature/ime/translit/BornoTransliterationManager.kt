@@ -37,13 +37,18 @@ open class GenericTransliterationManager(
 
     val isAutoCorrected: Boolean
         get() = isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_avro") &&
-                buffer.isNotEmpty() && PhoneticAutoCorrect.lookup(buffer.toString()) != null
+                buffer.isNotEmpty() &&
+                (PhoneticAutoCorrect.lookup(buffer.toString()) != null ||
+                        (layoutId == "bn_borno" && PhoneticAutoCorrect.lookupBornoAlias(buffer.toString()) != null))
 
     protected fun resolveTransliteration(raw: String): String {
         if (raw.isEmpty()) return ""
         val customChoice = suggestionChoiceProvider?.invoke(raw)
         if (!customChoice.isNullOrEmpty()) {
             return customChoice
+        }
+        if (layoutId == "bn_borno") {
+            PhoneticAutoCorrect.lookupBornoAlias(raw)?.let { return it }
         }
         if (!NativeEngine.isAvailable()) return raw
         val target = if (isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_avro")) {
