@@ -47,7 +47,7 @@ open class GenericTransliterationManager(
         if (!customChoice.isNullOrEmpty()) {
             return customChoice
         }
-        if (layoutId == "bn_borno") {
+        if (isAutoCorrectEnabled && layoutId == "bn_borno") {
             PhoneticAutoCorrect.lookupBornoAlias(raw)?.let { return it }
         }
         if (!NativeEngine.isAvailable()) return raw
