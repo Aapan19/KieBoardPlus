@@ -4187,7 +4187,7 @@ class KiebordService : InputMethodService() {
                 // Keep common English spellings available while using the Borno+ phonetic layout.
                 // These candidates are explicitly tagged so Bengali learning and remembered
                 // phonetic choices never store an English word as a Bengali correction.
-                if (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO && raw.isNotBlank()) {
+                if (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO && raw.length >= 3) {
                     val englishMatches = NativeEngine.querySuggestions(raw.lowercase(), "en", 4)
                     for (word in englishMatches) {
                         if (list.size < 12 && list.none { it.text.equals(word, ignoreCase = true) }) {
