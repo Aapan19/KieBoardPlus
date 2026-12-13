@@ -1127,6 +1127,15 @@ impl BornoPhonetic {
             }
         };
 
+        // "ch" is commonly typed for both চ and ছ in Banglish.
+        // Keep the চ interpretation near the front instead of relying on the
+        // later, broad combinatorial expansion to discover it.
+        for (from, to) in [("ch", "c"), ("Ch", "c"), ("CH", "c")] {
+            if input.contains(from) {
+                push_alt(&input.replacen(from, to, 1));
+            }
+        }
+
         // Put doubled-consonant y-phala alternatives near the front of the strip.
         // Examples: nobbo -> nobyo, ittadi -> ityadi.
         let indexed_chars: Vec<(usize, char)> = input.char_indices().collect();
@@ -1632,6 +1641,11 @@ mod tests {
 
     #[test]
     fn test_suggest_transliterations() {
+        // "ch" should offer both ছ and চ interpretations.
+        let ch_sugs = BornoPhonetic::suggest_transliterations("chobi");
+        assert!(ch_sugs.contains(&"ছবি".to_string()));
+        assert!(ch_sugs.contains(&"চবি".to_string()));
+
         // Tumi (uppercase T) should suggest "তুমি" (lowercase t)
         let tumi_sugs = BornoPhonetic::suggest_transliterations("Tumi");
         assert!(tumi_sugs.contains(&"টুমি".to_string()));
