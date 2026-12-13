@@ -391,7 +391,10 @@ impl BornoPhonetic {
                 if let Some(segment) = text.get(i..i + l) {
                     // "ai" is an independent-vowel shortcut; inside a word,
                     // preserve the ordinary a+i sequence (e.g. vaia -> ভাইয়া).
-                    if segment == "ai" && i > 0 && text[..i].chars().last() != Some(' ') {
+                    if matches!(segment, "ai" | "ee" | "oo")
+                        && i > 0
+                        && text[..i].chars().last() != Some(' ')
+                    {
                         continue;
                     }
                     if keys_set.contains(segment) {
