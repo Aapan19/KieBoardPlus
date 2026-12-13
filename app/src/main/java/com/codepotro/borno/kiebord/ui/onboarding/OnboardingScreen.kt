@@ -65,8 +65,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.codepotro.borno.kiebord.R
 import com.codepotro.borno.kiebord.ui.settings.LocalSettingsColors
-import com.codepotro.borno.data.prefs.KieBoard+Preferences
-import com.codepotro.borno.data.prefs.KieBoard+PreferencesRepository
+import com.codepotro.borno.data.prefs.KiebordPreferences
+import com.codepotro.borno.data.prefs.KiebordPreferencesRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -80,7 +80,7 @@ enum class OnboardingStep {
 
 @Composable
 fun OnboardingScreen(
-    preferences: KieBoard+Preferences,
+    preferences: KiebordPreferences,
     isImeEnabled: Boolean,
     isImeSelected: Boolean,
     onOpenSettings: () -> Unit,
