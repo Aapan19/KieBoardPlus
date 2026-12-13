@@ -39,6 +39,11 @@ impl BornoPhonetic {
         if input.is_empty() {
             return String::new();
         }
+        // Preserve the original Borno interpretation; the shorter "আ" is
+        // offered separately by the Borno + suggestion engine.
+        if input == "aa" {
+            return "আআ".to_string();
+        }
 
         // Handle escape backslashes
         if let Some(pos) = input.find('\\') {
@@ -734,7 +739,7 @@ impl BornoPhonetic {
             ("Sn", "শ্ন"), ("Sm", "শ্ম"), ("Sl", "শ্ল"),
             ("hN", "হ্ণ"), ("hn", "হ্ন"), ("hm", "হ্ম"), ("hl", "হ্ল"),
             // Additional Borno + mappings requested by the user.
-            ("kr", "ক্র"), ("kri", "কৃ"), ("ky", "ক্য"), ("kw", "ক্ব"), ("kn", "ক্ন"),
+            ("kr", "ক্র"), ("kri", "কৃ"), ("krri", "ক্রি"), ("ky", "ক্য"), ("kw", "ক্ব"), ("kn", "ক্ন"),
             ("gd", "গ্দ"), ("gr", "গ্র"), ("jn", "জ্ঞ"), ("jbr", "জ্বর"),
             ("Tt", "ট্ট"), ("ttr", "ত্ত্র"), ("Tr", "ট্র"), ("tr", "ত্র"),
             ("tk", "ত্ক"), ("nD", "ন্ড"), ("rT", "র্ট"), ("rD", "র্ড"), ("rN", "র্ন"),
