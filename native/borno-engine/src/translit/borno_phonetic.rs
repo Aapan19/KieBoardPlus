@@ -285,6 +285,7 @@ impl BornoPhonetic {
                     else if token == "R" { output.push_str("ড়"); }
                     else if token == "y" || token == "Y" { output.push_str("য়"); }
                     else if token == "z" || token == "Z" { output.push_str("য"); }
+                    else if token == "m" { output.push_str("ম"); }
                 }
                 last_type = PrevTokenType::Consonant;
                 i += 1;
@@ -343,7 +344,7 @@ impl BornoPhonetic {
             match c {
                 'a' | 'A' | 'o' | 'O' | 'i' | 'I' | 'u' | 'U' | 'd' | 'D' | 'g' | 'G' | 'j' | 'J'
                 | 'n' | 'N' | 'r' | 'R' | 's' | 'S' | 't' | 'T' | 'y' | 'Y' | 'z' | 'Z' | 'h'
-                | 'H' | 'C' | 'x' | 'X' => result.push(c),
+                | 'H' | 'C' | 'K' | 'x' | 'X' => result.push(c),
                 other => {
                     if other.is_ascii_uppercase() {
                         result.push(other.to_ascii_lowercase());
@@ -625,7 +626,7 @@ impl BornoPhonetic {
 
     fn build_consonants_map() -> HashMap<&'static str, &'static str> {
         HashMap::from([
-            ("k", "ক"), ("kh", "খ"), ("g", "গ"), ("G", "গ"), ("gh", "ঘ"), ("Gh", "ঘ"),
+            ("k", "ক"), ("K", "ক"), ("kh", "খ"), ("g", "গ"), ("G", "গ"), ("gh", "ঘ"), ("Gh", "ঘ"),
             ("Ng", "ঙ"), ("NG", "ঞ"), ("ny", "ঞ"), ("c", "চ"), ("ch", "ছ"), ("Ch", "ছ"), ("j", "জ"), ("J", "জ"),
             ("jh", "ঝ"), ("t", "ত"), ("th", "থ"), ("T", "ট"), ("Th", "ঠ"), ("d", "দ"),
             ("dh", "ধ"), ("D", "ড"), ("Dh", "ঢ"), ("n", "ন"), ("N", "ণ"), ("p", "প"),
@@ -640,7 +641,7 @@ impl BornoPhonetic {
         HashMap::from([
             ("kkhN", "ক্ষ্ণ"), ("kShN", "ক্ষ্ণ"), ("kkhm", "ক্ষ্ম"), ("kShm", "ক্ষ্ম"),
             ("kxN", "ক্ষ্ণ"), ("kxm", "ক্ষ্ম"), ("kkh", "ক্ষ"), ("kSh", "ক্ষ"),
-            ("ksh", "ক্ষ"), ("Ksh", "ক্ষ"), ("kx", "ক্ষ"), ("kk", "ক্ক"), ("kT", "ক্ট"),
+            ("ksh", "ক্শ"), ("Ksh", "ক্ষ"), ("kx", "ক্ষ"), ("kk", "ক্ক"), ("kT", "ক্ট"),
             ("kt", "ক্ত"), ("km", "ক্ম"), ("kl", "ক্ল"), ("ks", "ক্স"),
             ("ghn", "ঘ্ন"), ("Ghn", "ঘ্ন"), ("gdh", "গ্ধ"), ("Gdh", "গ্ধ"),
             ("gN", "গ্ণ"), ("GN", "গ্ণ"), ("gn", "গ্ন"), ("Gn", "গ্ন"),
@@ -1346,7 +1347,7 @@ impl BornoPhonetic {
             ("th", &["Th"]), ("Th", &["th"]),
             ("ch", &["c", "Ch"]), ("Ch", &["ch"]), ("c", &["ch"]),
             ("j", &["z", "jh"]), ("z", &["j"]),
-            ("G", &["Gh"]), ("k", &["kh"]), ("a", &["o", "oZ"]),
+            ("G", &["Gh"]), ("k", &["kh"]), ("ksh", &["Ksh"]), ("a", &["o", "oZ"]),
             ("ng", &["Ng"]), ("ny", &["noy", "nai"]),
             ("Gg", &["gG"]), ("tt", &["TT", "tw"]), ("kt", &["kT"]),
             ("nt", &["nT"]), ("nd", &["nD"]), ("pt", &["pT"]),
