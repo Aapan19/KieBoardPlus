@@ -1054,6 +1054,18 @@ impl BornoPhonetic {
             }
         };
 
+        // Put doubled-consonant y-phala alternatives near the front of the strip.
+        // Examples: nobbo -> nobyo, ittadi -> ityadi.
+        let indexed_chars: Vec<(usize, char)> = input.char_indices().collect();
+        for pair in indexed_chars.windows(2) {
+            let (second_start, second) = pair[1];
+            if pair[0].1 == second && "bcdfgjklmnprst".contains(second) {
+                let mut variant = input.to_string();
+                variant.replace_range(second_start..second_start + second.len_utf8(), "y");
+                push_alt(&variant);
+            }
+        }
+
         for pat in ["ou", "Ou", "oU"] {
             if input.contains(pat) {
                 push_alt(&input.replace(pat, "OU"));
