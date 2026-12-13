@@ -389,6 +389,11 @@ impl BornoPhonetic {
 
             for l in (1..=check_len).rev() {
                 if let Some(segment) = text.get(i..i + l) {
+                    // "ai" is an independent-vowel shortcut; inside a word,
+                    // preserve the ordinary a+i sequence (e.g. vaia -> ভাইয়া).
+                    if segment == "ai" && i > 0 && text[..i].chars().last() != Some(' ') {
+                        continue;
+                    }
                     if keys_set.contains(segment) {
                         // Lookahead collision resolver for 'r' followed by 'ri'
                         if l > 2 && segment.ends_with('r') && i + l + 2 <= len {
@@ -612,16 +617,16 @@ impl BornoPhonetic {
             ("a", "আ"), ("A", "আ"), ("aa", "আ"), ("i", "ই"), ("I", "ঈ"), ("ee", "ঈ"),
             ("u", "উ"), ("U", "ঊ"), ("oo", "উ"), ("e", "এ"), ("E", "এ"),
             ("o", "অ"), ("O", "ও"), ("oi", "ঐ"), ("Oi", "ঐ"), ("OI", "ঐ"),
-            ("ou", "ঔ"), ("Ou", "ঔ"), ("OU", "ঔ"), ("rri", "ঋ"), ("ai", "এআই")
+            ("ou", "ঔ"), ("Ou", "ঔ"), ("OU", "ঔ"), ("ri", "ঋ"), ("rri", "ঋ"), ("ai", "এআই")
         ])
     }
 
     fn build_after_vowel_map() -> HashMap<&'static str, &'static str> {
         HashMap::from([
             ("a", "আ"), ("A", "আ"), ("aa", "আ"), ("i", "ই"), ("I", "ঈ"), ("ee", "ঈ"),
-            ("u", "উ"), ("U", "ঊ"), ("oo", "উ"), ("e", "এ"), ("E", "এ"),
+            ("u", "উ"), ("U", "ঊ"), ("e", "এ"), ("E", "এ"),
             ("o", "অ"), ("O", "ও"), ("oi", "ঐ"), ("Oi", "ঐ"), ("OI", "ঐ"),
-            ("ou", "ঔ"), ("Ou", "ঔ"), ("OU", "ঔ"), ("rri", "ঋ"), ("ai", "এআই")
+            ("ou", "ঔ"), ("Ou", "ঔ"), ("OU", "ঔ"), ("ri", "ঋ"), ("rri", "ঋ")
         ])
     }
 
@@ -637,7 +642,7 @@ impl BornoPhonetic {
     fn build_consonants_map() -> HashMap<&'static str, &'static str> {
         HashMap::from([
             ("k", "ক"), ("K", "ক"), ("kh", "খ"), ("g", "গ"), ("G", "গ"), ("gh", "ঘ"), ("Gh", "ঘ"),
-            ("Ng", "ঙ"), ("NG", "ঞ"), ("ny", "ঞ"), ("c", "চ"), ("ch", "ছ"), ("Ch", "ছ"), ("j", "জ"), ("J", "জ"),
+            ("Ng", "ঙ"), ("NG", "ঞ"), ("c", "চ"), ("ch", "ছ"), ("Ch", "ছ"), ("j", "জ"), ("J", "জ"),
             ("jh", "ঝ"), ("t", "ত"), ("th", "থ"), ("T", "ট"), ("Th", "ঠ"), ("d", "দ"),
             ("dh", "ধ"), ("D", "ড"), ("Dh", "ঢ"), ("n", "ন"), ("N", "ণ"), ("p", "প"),
             ("ph", "ফ"), ("f", "ফ"), ("b", "ব"), ("bh", "ভ"), ("v", "ভ"), ("m", "ম"),
@@ -1358,7 +1363,7 @@ impl BornoPhonetic {
             ("ch", &["c", "Ch"]), ("Ch", &["ch"]), ("c", &["ch"]),
             ("j", &["z", "jh"]), ("z", &["j"]),
             ("G", &["Gh"]), ("k", &["kh"]), ("ksh", &["Ksh"]), ("a", &["o", "oZ"]),
-            ("ng", &["Ng"]), ("ny", &["noy", "nai"]),
+            ("ng", &["Ng"]), ("ny", &["NG", "noy", "nai"]),
             ("Gg", &["gG"]), ("tt", &["TT", "tw"]), ("kt", &["kT"]),
             ("nt", &["nT"]), ("nd", &["nD"]), ("pt", &["pT"]),
             ("dv", &["dw"]), ("dr", &["Dr"]), ("rt", &["rT"]),
