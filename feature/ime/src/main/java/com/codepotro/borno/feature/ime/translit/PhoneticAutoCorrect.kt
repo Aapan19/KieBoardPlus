@@ -7,6 +7,9 @@ object PhoneticAutoCorrect {
     private val bornoAliases = mapOf(
         "ekoi" to "একই",
         "kono" to "কোনো",
+        "ko" to "কো",
+        "asteche" to "আসতেছে",
+        "ektu" to "একটু",
         "podda" to "পদ্মা",
         "dhukle" to "ঢুকলে",
         "dorkar" to "দরকার",
