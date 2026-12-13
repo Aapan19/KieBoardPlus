@@ -1188,7 +1188,7 @@ object PredefinedLayouts {
         customLayoutResolver?.invoke(id)?.let { return it }
         return when (id) {
             "bn_easy", "borno_easy" -> "বর্ণ ইজি"
-            "bn_borno" -> "বর্ণ ফোনেটিক"
+            "bn_borno" -> "Borno+"
             "bn_avro" -> "অভ্র"
             "bn_probhat" -> "প্রভাত"
             "bn_national" -> "জাতীয় (BSTI)"
