@@ -1434,7 +1434,7 @@ impl BornoPhonetic {
         for (from, replacements) in [
             ("hy", &["hoy"][..]), ("bhy", &["bhai"][..]), ("my", &["mai"][..]),
             ("mr", &["mor"][..]), ("bd", &["bidi"][..]), ("bj", &["biji"][..]),
-            ("ny", &["noy", "nai"][..]), ("st", &["sT"][..]),
+            ("ny", &["noy", "nai"][..]), ("kw", &["kO"][..]), ("st", &["sT"][..]),
             ("sth", &["st"][..]), ("str", &["sTr"][..]), ("sht", &["ShT"][..]),
             ("shTh", &["ShTh"][..]), ("shN", &["ShN"][..]), ("tt", &["TT", "tw"][..]),
         ] {
@@ -1750,6 +1750,10 @@ mod tests {
 
         let ny_sugs = BornoPhonetic::suggest_transliterations("ny");
         assert!(ny_sugs.contains(&"ঞ".to_string()), "Missing ঞ: {:?}", ny_sugs);
+
+        let kw_sugs = BornoPhonetic::suggest_transliterations("kw");
+        assert!(kw_sugs.contains(&"ক্ব".to_string()), "Missing ক্ব: {:?}", kw_sugs);
+        assert!(kw_sugs.contains(&"কও".to_string()), "Missing কও: {:?}", kw_sugs);
 
         let oi_sugs = BornoPhonetic::suggest_transliterations("oi");
         assert!(oi_sugs.contains(&"ঐ".to_string()), "Missing ঐ: {:?}", oi_sugs);
