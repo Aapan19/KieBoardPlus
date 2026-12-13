@@ -407,6 +407,14 @@ impl BornoPhonetic {
                     if segment == "aa" && (i == 0 || text[..i].chars().last() == Some(' ')) {
                         continue;
                     }
+                    // ri is a dependent ঋ-sign after a consonant, but in
+                    // sequences such as toiri it must remain r + i.
+                    if segment == "ri"
+                        && i > 0
+                        && text[..i].chars().last().map_or(false, |c| "aeiouAEIOU".contains(c))
+                    {
+                        continue;
+                    }
                     if keys_set.contains(segment) {
                         // Lookahead collision resolver for 'r' followed by 'ri'
                         if l > 2 && segment.ends_with('r') && i + l + 2 <= len {
