@@ -4,10 +4,8 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch:
-  push:
-    branches:
       - feature/borno-plus-cloud-debug-build
+  workflow_dispatch:
 
 permissions:
   contents: read
