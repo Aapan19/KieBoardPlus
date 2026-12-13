@@ -3830,12 +3830,16 @@ class KiebordService : InputMethodService() {
             return
         }
 
-        if (canLearnFromCurrentEditor() && preferencesState.learnedWordsEnabled && candidateText.length >= UserDictionaryRepository.MIN_LEARN_LENGTH) {
+        if (canLearnFromCurrentEditor() && preferencesState.learnedWordsEnabled &&
+            !(activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO && candidate.isEnglishCandidate) &&
+            candidateText.length >= UserDictionaryRepository.MIN_LEARN_LENGTH
+        ) {
             val prevWord = getPrecedingWord(excludeComposing = true)
             userDictionaryRepo.recordWord(candidateText, prevWord)
         }
         val translitMgr = getTransliterationManager()
         if (canLearnFromCurrentEditor() &&
+            !candidate.isEnglishCandidate &&
             preferencesState.bornoRememberSuggestionChoice &&
             activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO &&
             translitMgr.isComposing
@@ -3964,7 +3968,7 @@ class KiebordService : InputMethodService() {
         val isEnglish = isEnglishLayout()
         return candidates.filter { cand ->
             val text = cand.text
-            if (cand.isLearned) {
+            if (cand.isLearned || cand.isEnglishCandidate) {
                 true
             } else if (cand.rawInput != null && cand.text == cand.rawInput) {
                 true
@@ -4177,6 +4181,25 @@ class KiebordService : InputMethodService() {
                     val defaultTranslit = NativeEngine.transliterate(activeLayout.id, raw)
                     if (defaultTranslit.isNotEmpty() && defaultTranslit != primaryWord && !containsLatinText(defaultTranslit) && list.none { it.text == defaultTranslit }) {
                         list.add(SuggestionCandidate(text = defaultTranslit, isPrimary = false, rawInput = raw))
+                    }
+                }
+
+                // Keep common English spellings available while using the Borno+ phonetic layout.
+                // These candidates are explicitly tagged so Bengali learning and remembered
+                // phonetic choices never store an English word as a Bengali correction.
+                if (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO && raw.isNotBlank()) {
+                    val englishMatches = NativeEngine.querySuggestions(raw.lowercase(), "en", 4)
+                    for (word in englishMatches) {
+                        if (list.size < 12 && list.none { it.text.equals(word, ignoreCase = true) }) {
+                            list.add(
+                                SuggestionCandidate(
+                                    text = word,
+                                    isPrimary = false,
+                                    rawInput = raw,
+                                    isEnglishCandidate = true
+                                )
+                            )
+                        }
                     }
                 }
 
