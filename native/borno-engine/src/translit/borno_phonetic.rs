@@ -1304,6 +1304,76 @@ impl BornoPhonetic {
             }
         }
 
+
+        // Borno +: explore combinations of ambiguous phonetic choices across the
+        // complete input word. Keep the original canonical candidate first.
+        // This is deliberately bounded so suggestion generation stays fast.
+        let token_alternatives: &[(&str, &[&str])] = &[
+            ("t", &["T"]), ("T", &["t"]),
+            ("d", &["D"]), ("D", &["d"]),
+            ("th", &["Th"]), ("Th", &["th"]),
+            ("ch", &["c", "Ch"]), ("Ch", &["ch"]), ("c", &["ch"]),
+            ("j", &["z"]), ("z", &["j"]),
+            ("n", &["N"]), ("N", &["n"]),
+            ("g", &["G"]), ("G", &["Gh"]), ("gh", &["Gh"]),
+            ("s", &["S"]), ("S", &["s"]),
+            ("sh", &["Sh", "s"]), ("Sh", &["sh", "S"]),
+            ("r", &["R"]), ("R", &["r"]),
+            ("a", &["e"]), ("e", &["a"]),
+            ("o", &["O"]), ("O", &["o"]),
+            ("i", &["I"]), ("I", &["i"]),
+            ("u", &["U"]), ("U", &["u"]),
+            ("ph", &["f"]), ("f", &["ph"]),
+        ];
+
+        let mut frontier = vec![input.to_string()];
+        let mut visited: HashSet<String> = HashSet::new();
+        visited.insert(input.to_string());
+
+        for _ in 0..2 {
+            let current = frontier.clone();
+            for candidate in current {
+                for (from, replacements) in token_alternatives {
+                    for (start, _) in candidate.match_indices(from) {
+                        for replacement in *replacements {
+                            if frontier.len() >= 160 { break; }
+                            let mut variant = candidate.clone();
+                            variant.replace_range(start..start + from.len(), replacement);
+                            if visited.insert(variant.clone()) {
+                                frontier.push(variant);
+                            }
+                        }
+                    }
+                    if frontier.len() >= 160 { break; }
+                }
+                if frontier.len() >= 160 { break; }
+
+                // A doubled consonant can also represent a y-phala spelling:
+                // nobbo -> nobyo (নব্ব / নব্য), ittadi -> ityadi (ইত্তাদি / ইত্যাদি).
+                let chars: Vec<(usize, char)> = candidate.char_indices().collect();
+                for pair in chars.windows(2) {
+                    if frontier.len() >= 160 { break; }
+                    let (_start, first) = pair[0];
+                    let (second_start, second) = pair[1];
+                    if first == second && "bcdfgjklmnprst".contains(first) {
+                        let mut variant = candidate.clone();
+                        variant.replace_range(second_start..second_start + second.len_utf8(), "y");
+                        if visited.insert(variant.clone()) {
+                            frontier.push(variant);
+                        }
+                    }
+                }
+            }
+            if frontier.len() >= 160 { break; }
+        }
+
+        let mut appended_candidates = 0usize;
+        for variant in frontier.into_iter().skip(1) {
+            if appended_candidates >= 48 { break; }
+            push_alt(&variant);
+            appended_candidates += 1;
+        }
+
         results
     }
 }
@@ -1524,6 +1594,14 @@ mod tests {
 
         let proyojon_sugs = BornoPhonetic::suggest_transliterations("proyojon");
         assert!(proyojon_sugs.contains(&"প্রয়োজন".to_string()), "Expected 'প্রয়োজন' in suggestions for 'proyojon': {:?}", proyojon_sugs);
+
+        let nobbo_sugs = BornoPhonetic::suggest_transliterations("nobbo");
+        assert!(nobbo_sugs.contains(&"নব্ব".to_string()), "Missing canonical নব্ব: {:?}", nobbo_sugs);
+        assert!(nobbo_sugs.contains(&"নব্য".to_string()), "Missing y-phala alternative নব্য: {:?}", nobbo_sugs);
+
+        let ittadi_sugs = BornoPhonetic::suggest_transliterations("ittadi");
+        assert!(ittadi_sugs.contains(&"ইত্তাদি".to_string()), "Missing canonical ইত্তাদি: {:?}", ittadi_sugs);
+        assert!(ittadi_sugs.contains(&"ইত্যাদি".to_string()), "Missing y-phala alternative ইত্যাদি: {:?}", ittadi_sugs);
 
         // Direct Bengali diacritics / characters within transliteration input: ৎ, ঁ, ঃ
         assert_eq!(BornoPhonetic::convert("caঁd"), "চাঁদ");
