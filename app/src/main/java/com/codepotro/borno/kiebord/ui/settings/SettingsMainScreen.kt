@@ -54,11 +54,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.kiebord.R
-import com.codepotro.borno.data.prefs.KieBoard+Preferences
+import com.codepotro.borno.data.prefs.KiebordPreferences
 
 @Composable
 fun SettingsMainScreen(
-    preferences: KieBoard+Preferences,
+    preferences: KiebordPreferences,
     isImeEnabled: Boolean,
     isImeSelected: Boolean,
     onOpenSettings: () -> Unit,
