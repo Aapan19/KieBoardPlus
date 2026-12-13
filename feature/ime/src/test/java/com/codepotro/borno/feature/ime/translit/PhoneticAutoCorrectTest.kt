@@ -27,6 +27,14 @@ class PhoneticAutoCorrectTest {
     }
 
     @Test
+    fun testBornoWholeWordAliases() {
+        assertEquals("একই", PhoneticAutoCorrect.lookupBornoAlias("ekoi"))
+        assertEquals("কোনো", PhoneticAutoCorrect.lookupBornoAlias("kono"))
+        assertEquals("কোনো", PhoneticAutoCorrect.lookupBornoAlias("kOno"))
+        assertEquals("কোনো", PhoneticAutoCorrect.lookupBornoAlias("kOnO"))
+    }
+
+    @Test
     fun testCapitalizedInputFallback() {
         // When typing at start of sentence (e.g. "Amra" -> "Amora", "Apni" -> "Aponi")
         assertEquals("Amora", PhoneticAutoCorrect.lookup("Amra"))
