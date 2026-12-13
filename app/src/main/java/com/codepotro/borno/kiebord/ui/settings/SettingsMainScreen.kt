@@ -54,11 +54,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.kiebord.R
-import com.codepotro.borno.data.prefs.KiebordPreferences
+import com.codepotro.borno.data.prefs.KieBoard+Preferences
 
 @Composable
 fun SettingsMainScreen(
-    preferences: KiebordPreferences,
+    preferences: KieBoard+Preferences,
     isImeEnabled: Boolean,
     isImeSelected: Boolean,
     onOpenSettings: () -> Unit,
@@ -94,9 +94,9 @@ fun SettingsMainScreen(
                     )
                     Text(
                         text = if (!isImeEnabled) {
-                            "Enable Kiebord in Android system settings to begin typing."
+                            "Enable KieBoard+ in Android system settings to begin typing."
                         } else {
-                            "Kiebord is enabled, but not set as your active input method."
+                            "KieBoard+ is enabled, but not set as your active input method."
                         },
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
@@ -166,13 +166,13 @@ fun SettingsMainScreen(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_launcher_foreground),
-                        contentDescription = "Kiebord Logo",
+                        contentDescription = "KieBoard+ Logo",
                         modifier = Modifier.size(36.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Kiebord is Active",
+                            text = "KieBoard+ is Active",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.activeCardText
@@ -306,7 +306,7 @@ fun SettingsMainScreen(
             )
 
             SettingsNavigationItem(
-                title = "About Kiebord",
+                title = "About KieBoard+",
                 iconResId = R.drawable.ic_launcher_foreground,
                 position = GroupPosition.BOTTOM,
                 onClick = { onNavigate(SettingsScreen.About) }
