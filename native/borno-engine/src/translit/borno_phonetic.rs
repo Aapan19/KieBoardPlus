@@ -1046,10 +1046,12 @@ impl BornoPhonetic {
 
         let chars: Vec<char> = input.chars().collect();
         let len = chars.len();
+        // Hash-based deduplication avoids repeated linear scans as candidates grow.
+        let mut seen_results: HashSet<String> = results.iter().cloned().collect();
 
         let mut push_alt = |alt_input: &str| {
             let translit = Self::convert_mode(alt_input, is_avro);
-            if !translit.is_empty() && !results.contains(&translit) {
+            if !translit.is_empty() && seen_results.insert(translit.clone()) {
                 results.push(translit);
             }
         };
@@ -1321,14 +1323,15 @@ impl BornoPhonetic {
         // complete input word. Keep the original canonical candidate first.
         // This is deliberately bounded so suggestion generation stays fast.
         let token_alternatives: &[(&str, &[&str])] = &[
-            ("t", &["T"]), ("T", &["t"]),
+            // Three-way Borno + choices; TH remains the original spelling for ৎ.
+            ("t", &["T", "TH"]), ("T", &["t", "TH"]),
             ("d", &["D"]), ("D", &["d"]),
             ("th", &["Th"]), ("Th", &["th"]),
             ("ch", &["c", "Ch"]), ("Ch", &["ch"]), ("c", &["ch"]),
-            ("j", &["z"]), ("z", &["j"]),
+            ("j", &["z", "jh"]), ("z", &["j"]),
             ("n", &["N"]), ("N", &["n"]),
             ("g", &["G"]), ("G", &["Gh"]), ("gh", &["Gh"]),
-            ("s", &["S"]), ("S", &["s"]),
+            ("s", &["S", "Sh"]), ("S", &["s"]),
             ("sh", &["Sh", "s"]), ("Sh", &["sh", "S"]),
             ("r", &["R"]), ("R", &["r"]),
             ("a", &["e"]), ("e", &["a"]),
@@ -1343,12 +1346,14 @@ impl BornoPhonetic {
         visited.insert(input.to_string());
 
         for _ in 0..2 {
-            let current = frontier.clone();
-            for candidate in current {
+            // Avoid cloning the entire frontier on each pass while typing.
+            let current_len = frontier.len();
+            for candidate_index in 0..current_len {
+                let candidate = frontier[candidate_index].clone();
                 for (from, replacements) in token_alternatives {
                     for (start, _) in candidate.match_indices(from) {
                         for replacement in *replacements {
-                            if frontier.len() >= 160 { break; }
+                            if frontier.len() >= 96 { break; }
                             let mut variant = candidate.clone();
                             variant.replace_range(start..start + from.len(), replacement);
                             if visited.insert(variant.clone()) {
@@ -1356,15 +1361,15 @@ impl BornoPhonetic {
                             }
                         }
                     }
-                    if frontier.len() >= 160 { break; }
+                    if frontier.len() >= 96 { break; }
                 }
-                if frontier.len() >= 160 { break; }
+                if frontier.len() >= 96 { break; }
 
                 // A doubled consonant can also represent a y-phala spelling:
                 // nobbo -> nobyo (নব্ব / নব্য), ittadi -> ityadi (ইত্তাদি / ইত্যাদি).
                 let chars: Vec<(usize, char)> = candidate.char_indices().collect();
                 for pair in chars.windows(2) {
-                    if frontier.len() >= 160 { break; }
+                    if frontier.len() >= 96 { break; }
                     let (_start, first) = pair[0];
                     let (second_start, second) = pair[1];
                     if first == second && "bcdfgjklmnprst".contains(first) {
@@ -1376,12 +1381,12 @@ impl BornoPhonetic {
                     }
                 }
             }
-            if frontier.len() >= 160 { break; }
+            if frontier.len() >= 96 { break; }
         }
 
         let mut appended_candidates = 0usize;
         for variant in frontier.into_iter().skip(1) {
-            if appended_candidates >= 48 { break; }
+            if appended_candidates >= 32 { break; }
             push_alt(&variant);
             appended_candidates += 1;
         }
@@ -1614,6 +1619,26 @@ mod tests {
         let ittadi_sugs = BornoPhonetic::suggest_transliterations("ittadi");
         assert!(ittadi_sugs.contains(&"ইত্তাদি".to_string()), "Missing canonical ইত্তাদি: {:?}", ittadi_sugs);
         assert!(ittadi_sugs.contains(&"ইত্যাদি".to_string()), "Missing y-phala alternative ইত্যাদি: {:?}", ittadi_sugs);
+
+        let j_sugs = BornoPhonetic::suggest_transliterations("j");
+        assert!(j_sugs.contains(&"য".to_string()), "Missing য: {:?}", j_sugs);
+        assert!(j_sugs.contains(&"জ".to_string()), "Missing জ: {:?}", j_sugs);
+        assert!(j_sugs.contains(&"ঝ".to_string()), "Missing ঝ: {:?}", j_sugs);
+
+        let s_sugs = BornoPhonetic::suggest_transliterations("s");
+        assert!(s_sugs.contains(&"স".to_string()), "Missing স: {:?}", s_sugs);
+        assert!(s_sugs.contains(&"শ".to_string()), "Missing শ: {:?}", s_sugs);
+        assert!(s_sugs.contains(&"ষ".to_string()), "Missing ষ: {:?}", s_sugs);
+
+        let t_sugs = BornoPhonetic::suggest_transliterations("t");
+        assert!(t_sugs.contains(&"ত".to_string()), "Missing ত: {:?}", t_sugs);
+        assert!(t_sugs.contains(&"ট".to_string()), "Missing ট: {:?}", t_sugs);
+        assert!(t_sugs.contains(&"ৎ".to_string()), "Missing ৎ: {:?}", t_sugs);
+
+        let upper_t_sugs = BornoPhonetic::suggest_transliterations("T");
+        assert!(upper_t_sugs.contains(&"ট".to_string()), "Missing ট: {:?}", upper_t_sugs);
+        assert!(upper_t_sugs.contains(&"ত".to_string()), "Missing ত: {:?}", upper_t_sugs);
+        assert!(upper_t_sugs.contains(&"ৎ".to_string()), "Missing ৎ: {:?}", upper_t_sugs);
 
         // Direct Bengali diacritics / characters within transliteration input: ৎ, ঁ, ঃ
         assert_eq!(BornoPhonetic::convert("caঁd"), "চাঁদ");
