@@ -397,6 +397,11 @@ impl BornoPhonetic {
                     {
                         continue;
                     }
+                    // Preserve the legacy Borno spelling aa -> আআ at word start;
+                    // the single-আ shortcut remains available as a suggestion.
+                    if segment == "aa" && (i == 0 || text[..i].chars().last() == Some(' ')) {
+                        continue;
+                    }
                     if keys_set.contains(segment) {
                         // Lookahead collision resolver for 'r' followed by 'ri'
                         if l > 2 && segment.ends_with('r') && i + l + 2 <= len {
@@ -634,7 +639,7 @@ impl BornoPhonetic {
 
     fn build_initial_map() -> HashMap<&'static str, &'static str> {
         HashMap::from([
-            ("a", "আ"), ("A", "আ"), ("aa", "আ"), ("i", "ই"), ("I", "ঈ"), ("ee", "ঈ"),
+            ("a", "আ"), ("A", "আ"), ("i", "ই"), ("I", "ঈ"), ("ee", "ঈ"),
             ("u", "উ"), ("U", "ঊ"), ("oo", "উ"), ("e", "এ"), ("E", "এ"),
             ("o", "অ"), ("O", "ও"), ("oi", "ঐ"), ("Oi", "ঐ"), ("OI", "ঐ"),
             ("ou", "ঔ"), ("Ou", "ঔ"), ("OU", "ঔ"), ("ri", "ঋ"), ("rri", "ঋ"), ("ai", "এআই")
@@ -729,7 +734,7 @@ impl BornoPhonetic {
             ("Sn", "শ্ন"), ("Sm", "শ্ম"), ("Sl", "শ্ল"),
             ("hN", "হ্ণ"), ("hn", "হ্ন"), ("hm", "হ্ম"), ("hl", "হ্ল"),
             // Additional Borno + mappings requested by the user.
-            ("kr", "ক্র"), ("ky", "ক্য"), ("kw", "ক্ব"), ("kn", "ক্ন"),
+            ("kr", "ক্র"), ("kri", "কৃ"), ("ky", "ক্য"), ("kw", "ক্ব"), ("kn", "ক্ন"),
             ("gd", "গ্দ"), ("gr", "গ্র"), ("jn", "জ্ঞ"), ("jbr", "জ্বর"),
             ("Tt", "ট্ট"), ("ttr", "ত্ত্র"), ("Tr", "ট্র"), ("tr", "ত্র"),
             ("tk", "ত্ক"), ("nD", "ন্ড"), ("rT", "র্ট"), ("rD", "র্ড"), ("rN", "র্ন"),
@@ -1382,7 +1387,7 @@ impl BornoPhonetic {
             ("th", &["Th"]), ("Th", &["th"]),
             ("ch", &["c", "Ch"]), ("Ch", &["ch"]), ("c", &["ch"]),
             ("j", &["z", "jh"]), ("z", &["j"]),
-            ("G", &["Gh"]), ("k", &["kh"]), ("ksh", &["Ksh"]), ("a", &["o", "oZ"]),
+            ("G", &["Gh"]), ("k", &["kh"]), ("ksh", &["Ksh"]), ("aa", &["a"]), ("a", &["o", "oZ"]),
             ("ng", &["Ng"]), ("ny", &["NG", "noy", "nai"]),
             ("Gg", &["gG"]), ("tt", &["TT", "tw"]), ("kt", &["kT"]),
             ("nt", &["nT"]), ("nd", &["nD"]), ("pt", &["pT"]),
