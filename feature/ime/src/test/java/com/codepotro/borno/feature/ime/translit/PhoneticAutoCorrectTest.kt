@@ -32,6 +32,10 @@ class PhoneticAutoCorrectTest {
         assertEquals("কোনো", PhoneticAutoCorrect.lookupBornoAlias("kono"))
         assertEquals("কোনো", PhoneticAutoCorrect.lookupBornoAlias("kOno"))
         assertEquals("কোনো", PhoneticAutoCorrect.lookupBornoAlias("kOnO"))
+        assertEquals("কো", PhoneticAutoCorrect.lookupBornoAlias("ko"))
+        assertEquals("কো", PhoneticAutoCorrect.lookupBornoAlias("kO"))
+        assertEquals("আসতেছে", PhoneticAutoCorrect.lookupBornoAlias("asteche"))
+        assertEquals("একটু", PhoneticAutoCorrect.lookupBornoAlias("ektu"))
     }
 
     @Test
