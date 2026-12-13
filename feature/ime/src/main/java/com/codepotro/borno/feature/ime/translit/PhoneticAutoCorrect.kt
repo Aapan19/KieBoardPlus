@@ -6,6 +6,7 @@ object PhoneticAutoCorrect {
     // interpretation rather than character-by-character transliteration.
     private val bornoAliases = mapOf(
         "ekoi" to "একই",
+        "kono" to "কোনো",
         "podda" to "পদ্মা",
         "dhukle" to "ঢুকলে",
         "dorkar" to "দরকার",
