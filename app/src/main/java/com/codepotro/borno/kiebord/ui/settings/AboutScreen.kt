@@ -342,7 +342,7 @@ fun AboutScreen(
             )
 
             Text(
-                text = "Version 1.0.2",
+                text = "Version 1.0.1",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = colors.textSecondary,
@@ -352,7 +352,7 @@ fun AboutScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "KieBoard+ (Borno Community Edition) is a FREE, Open Source IME for Android",
+                text = "KieBoard+ is a FREE, Open Source IME for Android",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = colors.textSecondary,
