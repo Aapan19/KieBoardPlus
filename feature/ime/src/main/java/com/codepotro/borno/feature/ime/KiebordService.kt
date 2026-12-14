@@ -4166,7 +4166,7 @@ class KiebordService : InputMethodService() {
 
                 // Keep the raw English spelling pinned at the far left, but never
                 // make it the default candidate or learn it as a Bengali word.
-                if (preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
+                if (isBornoLayout && preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
                     list.add(
                         SuggestionCandidate(
                             text = raw,
@@ -4179,7 +4179,7 @@ class KiebordService : InputMethodService() {
 
                 // The live transliteration is the default Bengali candidate. It stays
                 // highlighted even though the raw English spelling is shown before it.
-                if (primaryWord.isNotEmpty()) {
+                if (isBornoLayout && primaryWord.isNotEmpty()) {
                     list.add(
                         SuggestionCandidate(
                             text = primaryWord,
@@ -4230,11 +4230,22 @@ class KiebordService : InputMethodService() {
                             list.add(SuggestionCandidate(text = entry.word, isPrimary = list.none { it.isPrimary }, rawInput = raw, isLearned = true))
                         }
                     }
-                    if (list.none { it.text == raw }) {
+                    if (!isBornoLayout && list.none { it.text == raw }) {
                         list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                     }
+                } else if (!isBornoLayout && preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
+                    list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                 }
 
+                if (!isBornoLayout && primaryWord.isNotEmpty() && list.none { it.text == primaryWord }) {
+                    list.add(
+                        SuggestionCandidate(
+                            text = primaryWord,
+                            isPrimary = list.none { it.isPrimary },
+                            rawInput = raw
+                        )
+                    )
+                }
 
                 if (isBornoRememberedChoice && NativeEngine.isAvailable()) {
                     val defaultTranslit = NativeEngine.transliterate(activeLayout.id, raw)
