@@ -11,7 +11,9 @@ import java.util.Locale
  * phonetic spellings. English pronunciation entries are matched case-insensitively.
  */
 internal class BornoLexiconIndex {
-    private val banglish = HashMap<String, MutableList<String>>(360_000)
+    // Most spellings map to one word. Store that word directly and allocate a
+    // list only for the relatively few spellings that genuinely have collisions.
+    private val banglish = HashMap<String, Any>(360_000)
     private val englishPronunciations = HashMap<String, String>(8_192)
     private val wordPool = HashMap<String, String>(60_000)
 
@@ -21,14 +23,28 @@ internal class BornoLexiconIndex {
     fun addBanglishMapping(raw: String, bengaliWord: String) {
         if (raw.isBlank() || bengaliWord.isBlank()) return
         val word = pooledWord(bengaliWord)
-        val candidates = banglish.getOrPut(raw) { ArrayList(1) }
-        if (candidates.none { it == word }) candidates.add(word)
+        when (val existing = banglish[raw]) {
+            null -> banglish[raw] = word
+            is String -> if (existing != word) banglish[raw] = arrayListOf(existing, word)
+            is MutableList<*> -> {
+                @Suppress("UNCHECKED_CAST")
+                val candidates = existing as MutableList<String>
+                if (word !in candidates) candidates.add(word)
+            }
+        }
     }
 
     fun addEnglishPronunciation(raw: String, bengaliPronunciation: String) {
         if (raw.isBlank() || bengaliPronunciation.isBlank()) return
         val key = raw.lowercase(Locale.ROOT)
         englishPronunciations.putIfAbsent(key, pooledWord(bengaliPronunciation))
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun asCandidateList(value: Any): List<String> = when (value) {
+        is String -> java.util.Collections.singletonList(value)
+        is List<*> -> value as List<String>
+        else -> emptyList()
     }
 
     /**
@@ -39,17 +55,18 @@ internal class BornoLexiconIndex {
         if (raw.isBlank()) return emptyList()
         // Sentence-start capitalization may change only the first character.
         // Keep interior capitals intact because they can encode different sounds.
-        val banglishMatches = banglish[raw] ?: if (raw.length > 1 && raw[0].isUpperCase()) {
+        val stored = banglish[raw] ?: if (raw.length > 1 && raw[0].isUpperCase()) {
             banglish[raw.replaceFirstChar { it.lowercase(Locale.ROOT) }]
         } else {
             null
         }
+        val banglishMatches = stored?.let(::asCandidateList)
         val englishMatch = englishPronunciations[raw.lowercase(Locale.ROOT)]
 
         if (banglishMatches == null || banglishMatches.isEmpty()) {
             return if (englishMatch == null) emptyList() else listOf(englishMatch)
         }
-        if (englishMatch == null || banglishMatches.contains(englishMatch)) {
+        if (englishMatch == null || englishMatch in banglishMatches) {
             return banglishMatches
         }
         return banglishMatches + englishMatch
