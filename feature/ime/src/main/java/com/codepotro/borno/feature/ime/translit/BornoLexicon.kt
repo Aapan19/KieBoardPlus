@@ -1,0 +1,104 @@
+package com.codepotro.borno.feature.ime.translit
+
+import android.content.Context
+import java.io.IOException
+import java.util.Locale
+
+/**
+ * Fast whole-word dictionary for the Borno+ layout.
+ *
+ * Banglish variants are case-sensitive because capital letters can distinguish
+ * phonetic spellings. English pronunciation entries are matched case-insensitively.
+ */
+internal class BornoLexiconIndex {
+    private val banglish = HashMap<String, MutableList<String>>(360_000)
+    private val englishPronunciations = HashMap<String, String>(8_192)
+    private val wordPool = HashMap<String, String>(60_000)
+
+    private fun pooledWord(word: String): String =
+        wordPool.getOrPut(word) { word }
+
+    fun addBanglishMapping(raw: String, bengaliWord: String) {
+        if (raw.isBlank() || bengaliWord.isBlank()) return
+        val word = pooledWord(bengaliWord)
+        val candidates = banglish.getOrPut(raw) { ArrayList(1) }
+        if (candidates.none { it == word }) candidates.add(word)
+    }
+
+    fun addEnglishPronunciation(raw: String, bengaliPronunciation: String) {
+        if (raw.isBlank() || bengaliPronunciation.isBlank()) return
+        val key = raw.lowercase(Locale.ROOT)
+        englishPronunciations.putIfAbsent(key, pooledWord(bengaliPronunciation))
+    }
+
+    /**
+     * Banglish word variants come first; English pronunciation is appended only
+     * when it adds a distinct Bengali result.
+     */
+    fun lookup(raw: String): List<String> {
+        if (raw.isBlank()) return emptyList()
+        val results = LinkedHashSet<String>()
+        banglish[raw]?.let(results::addAll)
+        englishPronunciations[raw.lowercase(Locale.ROOT)]?.let(results::add)
+        return results.toList()
+    }
+
+    fun banglishKeyCount(): Int = banglish.size
+    fun englishKeyCount(): Int = englishPronunciations.size
+}
+
+object BornoLexicon {
+    private const val VARIANT_PART_COUNT = 11
+    @Volatile private var index: BornoLexiconIndex? = null
+
+    val isLoaded: Boolean
+        get() = index != null
+
+    /**
+     * Load once, off the keyboard's main thread. The small TSV parts are split
+     * to keep repository assets and Android asset reads manageable.
+     */
+    @Synchronized
+    fun initialize(context: Context): Boolean {
+        if (index != null) return true
+        val loadedIndex = BornoLexiconIndex()
+        return try {
+            for (part in 0 until VARIANT_PART_COUNT) {
+                val assetName = "dictionaries/borno_variants_${part.toString().padStart(2, '0')}.tsv"
+                context.assets.open(assetName).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    lines.forEach { line ->
+                        parseMappingLine(line)?.let { (raw, word) ->
+                            loadedIndex.addBanglishMapping(raw, word)
+                        }
+                    }
+                }
+            }
+            context.assets.open("dictionaries/borno_english.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.forEach { line ->
+                    parseMappingLine(line)?.let { (raw, word) ->
+                        loadedIndex.addEnglishPronunciation(raw, word)
+                    }
+                }
+            }
+            index = loadedIndex
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun lookup(raw: String): List<String> =
+        index?.lookup(raw).orEmpty()
+
+    internal fun parseMappingLine(line: String): Pair<String, String>? {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith("#")) return null
+        val separator = trimmed.indexOf('\t')
+        if (separator <= 0 || separator == trimmed.lastIndex) return null
+        val raw = trimmed.substring(0, separator).trim()
+        val word = trimmed.substring(separator + 1).trim()
+        return if (raw.isNotEmpty() && word.isNotEmpty()) raw to word else null
+    }
+}
