@@ -13,6 +13,7 @@ class BornoLexiconTest {
         index.addBanglishMapping("mata", "মাটা")
 
         assertEquals(listOf("মাটা", "মাতা"), index.lookup("mata"))
+        assertEquals("মাটা", index.primary("mata"))
     }
 
     @Test
@@ -43,6 +44,7 @@ class BornoLexiconTest {
 
         assertEquals(listOf("অ্যাবাউট"), index.lookup("about"))
         assertEquals(listOf("অ্যাবাউট"), index.lookup("ABOUT"))
+        assertEquals("অ্যাবাউট", index.primary("ABOUT"))
     }
 
     @Test
