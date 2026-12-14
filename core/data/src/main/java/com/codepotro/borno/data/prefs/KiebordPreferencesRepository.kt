@@ -328,7 +328,7 @@ class KiebordPreferencesRepository private constructor(
                 phoneticAutoCorrect = prefs[PreferencesKeys.PHONETIC_AUTO_CORRECT] ?: true,
                 bengaliSmartPhonetic = prefs[PreferencesKeys.BENGALI_SMART_PHONETIC] ?: true,
                 bengaliShowRawInputCandidate = prefs[PreferencesKeys.BENGALI_SHOW_RAW_INPUT_CANDIDATE] ?: true,
-                bornoRememberSuggestionChoice = prefs[PreferencesKeys.BORNO_REMEMBER_SUGGESTION_CHOICE] ?: false,
+                bornoRememberSuggestionChoice = prefs[PreferencesKeys.BORNO_REMEMBER_SUGGESTION_CHOICE] ?: true,
                 learnedWordsEnabled = prefs[PreferencesKeys.LEARNED_WORDS_ENABLED] ?: true,
                 gestureTypingEnabled = prefs[PreferencesKeys.GESTURE_TYPING_ENABLED] ?: true,
                 showGestureTrail = prefs[PreferencesKeys.SHOW_GESTURE_TRAIL] ?: true,
