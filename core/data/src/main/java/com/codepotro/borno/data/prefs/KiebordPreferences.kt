@@ -30,7 +30,7 @@ data class KiebordPreferences(
     val soundVolume: Int = 100, // 1 - 100%
     val longPressDelayMs: Int = 300, // 100 - 600 ms
     val longPressPrimaryShortcutsEnabled: Boolean = true,
-    val longPressPrimaryShortcutsSecondary: Boolean = true,
+    val longPressPrimaryShortcutsSecondary: Boolean = false,
     val cursorTrackpadEnabled: Boolean = true,
     val spacebarSwipeMode: String = SPACEBAR_MODE_SWIPE_LAYOUT_HOLD_CURSOR,
     val oneHandedMode: String = ONE_HANDED_OFF,
@@ -60,7 +60,7 @@ data class KiebordPreferences(
 
     // Corrections & Suggestions
     val suggestionsEnabled: Boolean = true,
-    val nextWordPrediction: Boolean = true,
+    val nextWordPrediction: Boolean = false,
     val phoneticAutoCorrect: Boolean = true,
     val bengaliSmartPhonetic: Boolean = true,
     val bengaliShowRawInputCandidate: Boolean = true,
@@ -93,7 +93,7 @@ data class KiebordPreferences(
     val extraRowOverrides: Map<String, Boolean> = emptyMap(),
 
     // Physical / Hardware Keyboard
-    val hardwareKeyboardEnabled: Boolean = true,
+    val hardwareKeyboardEnabled: Boolean = false,
     val hardwareShowToolbar: Boolean = true,
     val hardwareShowOnScreenKeyboard: Boolean = false,
     val hardwareLayoutSwitchShortcut: String = HW_SHORTCUT_CTRL_SPACE,
