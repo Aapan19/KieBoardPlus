@@ -96,6 +96,28 @@ class BornoLexiconTest {
     }
 
     @Test
+    fun geographicNamesKeepTheirStandardBanglaFormsAheadOfGenericPhonetics() {
+        val index = BornoLexiconIndex()
+        index.addBanglishMapping("tangail", "টাঙ্গাইল")
+        index.addBanglishMapping("chittagong", "চট্টগ্রাম")
+        index.addBanglishMapping("coxsbazar", "কক্সবাজার")
+        index.addBanglishMapping("dhaka", "ঢাকা")
+        index.addBanglishMapping("bangkok", "ব্যাংকক")
+        index.addBanglishMapping("japan", "জাপান")
+
+        // Generic phonetic candidates are added after the geographic dictionary.
+        index.addBanglishMapping("tangail", "তাঙ্গাইল")
+        index.addBanglishMapping("chittagong", "চিটাগং")
+
+        assertEquals("টাঙ্গাইল", index.primary("tangail"))
+        assertEquals("চট্টগ্রাম", index.primary("chittagong"))
+        assertEquals("কক্সবাজার", index.primary("coxsbazar"))
+        assertEquals("ঢাকা", index.primary("dhaka"))
+        assertEquals("ব্যাংকক", index.primary("bangkok"))
+        assertEquals("জাপান", index.primary("japan"))
+    }
+
+    @Test
     fun mappingParserSkipsCommentsAndMalformedRows() {
         assertNull(BornoLexicon.parseMappingLine("# comment"))
         assertNull(BornoLexicon.parseMappingLine("malformed"))
