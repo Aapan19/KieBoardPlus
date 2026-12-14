@@ -37,10 +37,16 @@ internal class BornoLexiconIndex {
      */
     fun lookup(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
-        val results = LinkedHashSet<String>()
-        banglish[raw]?.let(results::addAll)
-        englishPronunciations[raw.lowercase(Locale.ROOT)]?.let(results::add)
-        return results.toList()
+        val banglishMatches = banglish[raw]
+        val englishMatch = englishPronunciations[raw.lowercase(Locale.ROOT)]
+
+        if (banglishMatches.isNullOrEmpty()) {
+            return if (englishMatch == null) emptyList() else listOf(englishMatch)
+        }
+        if (englishMatch == null || banglishMatches.contains(englishMatch)) {
+            return banglishMatches
+        }
+        return banglishMatches + englishMatch
     }
 
     fun banglishKeyCount(): Int = banglish.size
