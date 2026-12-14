@@ -4164,21 +4164,34 @@ class KiebordService : InputMethodService() {
                 ) bornoSuggestionChoiceRepo.getChoice(raw) else null
                 val isBornoRememberedChoice = !rememberedChoice.isNullOrEmpty()
 
-                // Keep the user's last selected word first, then prioritize exact
-                // matches from both supplied Borno+ dictionaries.
-                if (!rememberedChoice.isNullOrEmpty()) {
+                // Keep the raw English spelling pinned at the far left, but never
+                // make it the default candidate or learn it as a Bengali word.
+                if (preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
                     list.add(
                         SuggestionCandidate(
-                            text = rememberedChoice,
-                            isPrimary = true,
+                            text = raw,
+                            isPrimary = false,
                             rawInput = raw,
-                            isLearned = true
+                            isEnglishCandidate = isBornoLayout
                         )
                     )
                 }
 
-                // Explicitly curated aliases stay ahead of general dictionary matches
-                // so a broad spelling collision cannot regress a known correction.
+                // The live transliteration is the default Bengali candidate. It stays
+                // highlighted even though the raw English spelling is shown before it.
+                if (primaryWord.isNotEmpty()) {
+                    list.add(
+                        SuggestionCandidate(
+                            text = primaryWord,
+                            isPrimary = true,
+                            rawInput = raw,
+                            isLearned = isBornoRememberedChoice
+                        )
+                    )
+                }
+
+                // Keep curated aliases and all supplied dictionary alternatives after
+                // the default Bengali word, without moving the English spelling away.
                 val curatedAlias = if (isBornoLayout && preferencesState.phoneticAutoCorrect) {
                     PhoneticAutoCorrect.lookupBornoAlias(raw)
                 } else null
@@ -4186,7 +4199,7 @@ class KiebordService : InputMethodService() {
                     list.add(
                         SuggestionCandidate(
                             text = curatedAlias,
-                            isPrimary = list.none { it.isPrimary },
+                            isPrimary = false,
                             rawInput = raw,
                             isLearned = false
                         )
@@ -4199,7 +4212,7 @@ class KiebordService : InputMethodService() {
                         list.add(
                             SuggestionCandidate(
                                 text = word,
-                                isPrimary = list.none { it.isPrimary },
+                                isPrimary = false,
                                 rawInput = raw,
                                 isLearned = word == rememberedChoice || userDictionaryRepo.isLearned(word)
                             )
@@ -4220,20 +4233,8 @@ class KiebordService : InputMethodService() {
                     if (list.none { it.text == raw }) {
                         list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                     }
-                } else if (preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
-                    list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                 }
 
-                if (primaryWord.isNotEmpty() && list.none { it.text == primaryWord }) {
-                    list.add(
-                        SuggestionCandidate(
-                            text = primaryWord,
-                            isPrimary = list.none { it.isPrimary },
-                            rawInput = raw,
-                            isLearned = isBornoRememberedChoice
-                        )
-                    )
-                }
 
                 if (isBornoRememberedChoice && NativeEngine.isAvailable()) {
                     val defaultTranslit = NativeEngine.transliterate(activeLayout.id, raw)
