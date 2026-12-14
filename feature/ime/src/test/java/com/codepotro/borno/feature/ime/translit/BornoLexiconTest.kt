@@ -85,6 +85,17 @@ class BornoLexiconTest {
     }
 
     @Test
+    fun tukitakiAndItsCommonVariantResolveToBangla() {
+        val index = BornoLexiconIndex()
+        index.addBanglishMapping("tukitaki", "টুকিটাকি")
+        index.addBanglishMapping("tukitakee", "টুকিটাকি")
+
+        assertEquals("টুকিটাকি", index.primary("tukitaki"))
+        assertEquals(listOf("টুকিটাকি"), index.lookup("tukitaki"))
+        assertEquals("টুকিটাকি", index.primary("tukitakee"))
+    }
+
+    @Test
     fun mappingParserSkipsCommentsAndMalformedRows() {
         assertNull(BornoLexicon.parseMappingLine("# comment"))
         assertNull(BornoLexicon.parseMappingLine("malformed"))
