@@ -55,7 +55,7 @@ open class GenericTransliterationManager(
         // Exact Borno+ dictionary words take priority over generated phonetics.
         // This dictionary remains active even when optional auto-correction is disabled.
         if (layoutId == "bn_borno") {
-            BornoLexicon.lookup(raw).firstOrNull()?.let { return it }
+            BornoLexicon.primary(raw)?.let { return it }
         }
         if (!NativeEngine.isAvailable()) return raw
         val target = if (isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_avro")) {
