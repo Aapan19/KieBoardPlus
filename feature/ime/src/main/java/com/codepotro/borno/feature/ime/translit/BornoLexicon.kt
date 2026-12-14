@@ -98,7 +98,7 @@ internal class BornoLexiconIndex {
 }
 
 object BornoLexicon {
-    private const val VARIANT_PART_COUNT = 11
+    private const val VARIANT_PART_COUNT = 12
     @Volatile private var index: BornoLexiconIndex? = null
 
     val isLoaded: Boolean
