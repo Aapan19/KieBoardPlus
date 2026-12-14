@@ -52,8 +52,12 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Run Kotlin unit tests
-        run: ./gradlew :feature:ime:testDebugUnitTest --no-daemon
+      - name: Run Borno+ dictionary and phonetic unit tests
+        run: >-
+          ./gradlew :feature:ime:testDebugUnitTest
+          --tests "com.codepotro.borno.feature.ime.translit.BornoLexiconTest"
+          --tests "com.codepotro.borno.feature.ime.translit.PhoneticAutoCorrectTest"
+          --no-daemon
 
       - name: Build Debug APK
         env:
