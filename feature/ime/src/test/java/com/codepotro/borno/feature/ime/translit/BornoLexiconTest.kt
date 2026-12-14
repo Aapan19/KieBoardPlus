@@ -57,6 +57,16 @@ class BornoLexiconTest {
     }
 
     @Test
+    fun shortEnglishWordsDoNotOverrideCorePhoneticKeys() {
+        val index = BornoLexiconIndex()
+        index.addEnglishPronunciation("a", "এ")
+
+        assertNull(index.primary("a"))
+        assertEquals(emptyList<String>(), index.lookup("a"))
+        assertEquals("এ", index.englishPronunciation("a"))
+    }
+
+    @Test
     fun mappingParserSkipsCommentsAndMalformedRows() {
         assertNull(BornoLexicon.parseMappingLine("# comment"))
         assertNull(BornoLexicon.parseMappingLine("malformed"))
