@@ -62,6 +62,7 @@ import com.codepotro.borno.feature.ime.lifecycle.KeyboardViewLifecycleOwner
 import com.codepotro.borno.feature.ime.translit.BengaliBstiEngine
 import com.codepotro.borno.feature.ime.translit.BornoTransliterationManager
 import com.codepotro.borno.feature.ime.translit.BornoLexicon
+import com.codepotro.borno.feature.ime.translit.PhoneticAutoCorrect
 import com.codepotro.borno.feature.ime.translit.GenericTransliterationManager
 import com.codepotro.borno.feature.ime.translit.TransliterationManager
 import com.codepotro.borno.feature.ime.ui.emoji.EmojiFontManager
@@ -4172,6 +4173,22 @@ class KiebordService : InputMethodService() {
                             isPrimary = true,
                             rawInput = raw,
                             isLearned = true
+                        )
+                    )
+                }
+
+                // Explicitly curated aliases stay ahead of general dictionary matches
+                // so a broad spelling collision cannot regress a known correction.
+                val curatedAlias = if (isBornoLayout && preferencesState.phoneticAutoCorrect) {
+                    PhoneticAutoCorrect.lookupBornoAlias(raw)
+                } else null
+                if (!curatedAlias.isNullOrEmpty() && list.none { it.text == curatedAlias }) {
+                    list.add(
+                        SuggestionCandidate(
+                            text = curatedAlias,
+                            isPrimary = list.none { it.isPrimary },
+                            rawInput = raw,
+                            isLearned = false
                         )
                     )
                 }
