@@ -52,6 +52,9 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
+      - name: Run Kotlin unit tests
+        run: ./gradlew :feature:ime:testDebugUnitTest --no-daemon
+
       - name: Build Debug APK
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
