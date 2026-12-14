@@ -135,6 +135,9 @@ object BornoLexicon {
         }
     }
 
+    fun primary(raw: String): String? =
+        index?.primary(raw)
+
     fun lookup(raw: String): List<String> =
         index?.lookup(raw).orEmpty()
 
