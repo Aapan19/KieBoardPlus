@@ -113,6 +113,15 @@ object BornoLexicon {
         if (index != null) return true
         val loadedIndex = BornoLexiconIndex()
         return try {
+            // Geographic spellings are loaded first so their standard local names
+            // take priority over generic phonetic approximations (e.g. tangail -> টাঙ্গাইল).
+            context.assets.open("dictionaries/borno_geography.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.forEach { line ->
+                    parseMappingLine(line)?.let { (raw, word) ->
+                        loadedIndex.addBanglishMapping(raw, word)
+                    }
+                }
+            }
             for (part in 0 until VARIANT_PART_COUNT) {
                 val assetName = "dictionaries/borno_variants_${part.toString().padStart(2, '0')}.tsv"
                 context.assets.open(assetName).bufferedReader(Charsets.UTF_8).useLines { lines ->
