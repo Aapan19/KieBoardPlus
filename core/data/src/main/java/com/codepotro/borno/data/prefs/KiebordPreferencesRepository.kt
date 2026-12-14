@@ -286,7 +286,7 @@ class KiebordPreferencesRepository private constructor(
                 soundVolume = prefs[PreferencesKeys.SOUND_VOLUME] ?: 100,
                 longPressDelayMs = prefs[PreferencesKeys.LONG_PRESS_DELAY_MS] ?: 300,
                 longPressPrimaryShortcutsEnabled = prefs[PreferencesKeys.LONG_PRESS_PRIMARY_SHORTCUTS_ENABLED] ?: true,
-                longPressPrimaryShortcutsSecondary = prefs[PreferencesKeys.LONG_PRESS_PRIMARY_SHORTCUTS_SECONDARY] ?: true,
+                longPressPrimaryShortcutsSecondary = prefs[PreferencesKeys.LONG_PRESS_PRIMARY_SHORTCUTS_SECONDARY] ?: false,
                 cursorTrackpadEnabled = prefs[PreferencesKeys.CURSOR_TRACKPAD_ENABLED] ?: true,
                 spacebarSwipeMode = prefs[PreferencesKeys.SPACEBAR_SWIPE_MODE] ?: KiebordPreferences.SPACEBAR_MODE_SWIPE_LAYOUT_HOLD_CURSOR,
                 oneHandedMode = prefs[PreferencesKeys.ONE_HANDED_MODE] ?: KiebordPreferences.ONE_HANDED_OFF,
@@ -324,7 +324,7 @@ class KiebordPreferencesRepository private constructor(
                 },
 
                 suggestionsEnabled = prefs[PreferencesKeys.SUGGESTIONS_ENABLED] ?: true,
-                nextWordPrediction = prefs[PreferencesKeys.NEXT_WORD_PREDICTION] ?: true,
+                nextWordPrediction = prefs[PreferencesKeys.NEXT_WORD_PREDICTION] ?: false,
                 phoneticAutoCorrect = prefs[PreferencesKeys.PHONETIC_AUTO_CORRECT] ?: true,
                 bengaliSmartPhonetic = prefs[PreferencesKeys.BENGALI_SMART_PHONETIC] ?: true,
                 bengaliShowRawInputCandidate = prefs[PreferencesKeys.BENGALI_SHOW_RAW_INPUT_CANDIDATE] ?: true,
@@ -383,7 +383,7 @@ class KiebordPreferencesRepository private constructor(
                     }
                     overrides
                 },
-                hardwareKeyboardEnabled = prefs[PreferencesKeys.HARDWARE_KEYBOARD_ENABLED] ?: true,
+                hardwareKeyboardEnabled = prefs[PreferencesKeys.HARDWARE_KEYBOARD_ENABLED] ?: false,
                 hardwareShowToolbar = prefs[PreferencesKeys.HARDWARE_SHOW_TOOLBAR] ?: true,
                 hardwareShowOnScreenKeyboard = prefs[PreferencesKeys.HARDWARE_SHOW_ON_SCREEN_KEYBOARD] ?: false,
                 hardwareLayoutSwitchShortcut = prefs[PreferencesKeys.HARDWARE_LAYOUT_SWITCH_SHORTCUT] ?: KiebordPreferences.HW_SHORTCUT_CTRL_SPACE,
