@@ -67,6 +67,24 @@ class BornoLexiconTest {
     }
 
     @Test
+    fun curatedCommonAndAcademicWordsResolveToBangla() {
+        val index = BornoLexiconIndex()
+        index.addBanglishMapping("obhikorsho", "অভিকর্ষ")
+        index.addBanglishMapping("chanchalyokor", "চাঞ্চল্যকর")
+        index.addBanglishMapping("madhyakarshon", "মাধ্যাকর্ষণ")
+        index.addBanglishMapping("swotosfurto", "স্বতঃস্ফূর্ত")
+        index.addBanglishMapping("poriprekkhit", "পরিপ্রেক্ষিত")
+        index.addBanglishMapping("bishleshon", "বিশ্লেষণ")
+
+        assertEquals("অভিকর্ষ", index.primary("obhikorsho"))
+        assertEquals("চাঞ্চল্যকর", index.primary("chanchalyokor"))
+        assertEquals("মাধ্যাকর্ষণ", index.primary("madhyakarshon"))
+        assertEquals("স্বতঃস্ফূর্ত", index.primary("swotosfurto"))
+        assertEquals("পরিপ্রেক্ষিত", index.primary("poriprekkhit"))
+        assertEquals("বিশ্লেষণ", index.primary("bishleshon"))
+    }
+
+    @Test
     fun mappingParserSkipsCommentsAndMalformedRows() {
         assertNull(BornoLexicon.parseMappingLine("# comment"))
         assertNull(BornoLexicon.parseMappingLine("malformed"))
