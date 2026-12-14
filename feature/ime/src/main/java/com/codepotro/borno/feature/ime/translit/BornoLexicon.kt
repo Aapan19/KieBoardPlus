@@ -47,6 +47,27 @@ internal class BornoLexiconIndex {
         else -> emptyList()
     }
 
+    private fun findBanglishValue(raw: String): Any? =
+        banglish[raw] ?: if (raw.length > 1 && raw[0].isUpperCase()) {
+            banglish[raw.replaceFirstChar { it.lowercase(Locale.ROOT) }]
+        } else {
+            null
+        }
+
+    /**
+     * Resolve only the first candidate without allocating a temporary list.
+     * Used by the per-keystroke composing path.
+     */
+    fun primary(raw: String): String? {
+        if (raw.isBlank()) return null
+        val stored = findBanglishValue(raw)
+        when (stored) {
+            is String -> return stored
+            is List<*> -> return stored.firstOrNull() as? String
+        }
+        return englishPronunciations[raw.lowercase(Locale.ROOT)]
+    }
+
     /**
      * Banglish word variants come first; English pronunciation is appended only
      * when it adds a distinct Bengali result.
@@ -55,11 +76,7 @@ internal class BornoLexiconIndex {
         if (raw.isBlank()) return emptyList()
         // Sentence-start capitalization may change only the first character.
         // Keep interior capitals intact because they can encode different sounds.
-        val stored = banglish[raw] ?: if (raw.length > 1 && raw[0].isUpperCase()) {
-            banglish[raw.replaceFirstChar { it.lowercase(Locale.ROOT) }]
-        } else {
-            null
-        }
+        val stored = findBanglishValue(raw)
         val banglishMatches = stored?.let(::asCandidateList)
         val englishMatch = englishPronunciations[raw.lowercase(Locale.ROOT)]
 
