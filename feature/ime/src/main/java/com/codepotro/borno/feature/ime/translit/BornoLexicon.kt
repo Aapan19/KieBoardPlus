@@ -65,12 +65,16 @@ internal class BornoLexiconIndex {
             is String -> return stored
             is List<*> -> return stored.firstOrNull() as? String
         }
-        return englishPronunciations[raw.lowercase(Locale.ROOT)]
+        return if (raw.length >= 3) englishPronunciation(raw) else null
     }
+
+    fun englishPronunciation(raw: String): String? =
+        if (raw.isBlank()) null else englishPronunciations[raw.lowercase(Locale.ROOT)]
 
     /**
      * Banglish word variants come first; English pronunciation is appended only
-     * when it adds a distinct Bengali result.
+     * for longer words. Very short inputs stay with phonetic typing because
+     * entries such as "a" and "i" collide with core Borno+ vowel keys.
      */
     fun lookup(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
@@ -78,7 +82,7 @@ internal class BornoLexiconIndex {
         // Keep interior capitals intact because they can encode different sounds.
         val stored = findBanglishValue(raw)
         val banglishMatches = stored?.let(::asCandidateList)
-        val englishMatch = englishPronunciations[raw.lowercase(Locale.ROOT)]
+        val englishMatch = if (raw.length >= 3) englishPronunciation(raw) else null
 
         if (banglishMatches == null || banglishMatches.isEmpty()) {
             return if (englishMatch == null) emptyList() else listOf(englishMatch)
@@ -137,6 +141,9 @@ object BornoLexicon {
 
     fun primary(raw: String): String? =
         index?.primary(raw)
+
+    fun englishPronunciation(raw: String): String? =
+        index?.englishPronunciation(raw)
 
     fun lookup(raw: String): List<String> =
         index?.lookup(raw).orEmpty()
