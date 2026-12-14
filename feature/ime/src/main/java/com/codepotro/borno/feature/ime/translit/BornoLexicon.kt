@@ -40,7 +40,7 @@ internal class BornoLexiconIndex {
         val banglishMatches = banglish[raw]
         val englishMatch = englishPronunciations[raw.lowercase(Locale.ROOT)]
 
-        if (banglishMatches.isNullOrEmpty()) {
+        if (banglishMatches == null || banglishMatches.isEmpty()) {
             return if (englishMatch == null) emptyList() else listOf(englishMatch)
         }
         if (englishMatch == null || banglishMatches.contains(englishMatch)) {
