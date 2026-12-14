@@ -47,6 +47,11 @@ open class GenericTransliterationManager(
         if (!customChoice.isNullOrEmpty()) {
             return customChoice
         }
+        // Exact Borno+ dictionary words take priority over phonetic heuristics.
+        // This dictionary remains active even when optional auto-correction is disabled.
+        if (layoutId == "bn_borno") {
+            BornoLexicon.lookup(raw).firstOrNull()?.let { return it }
+        }
         if (isAutoCorrectEnabled && layoutId == "bn_borno") {
             PhoneticAutoCorrect.lookupBornoAlias(raw)?.let { return it }
         }
