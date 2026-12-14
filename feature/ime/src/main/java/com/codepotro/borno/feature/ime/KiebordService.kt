@@ -61,6 +61,7 @@ import com.codepotro.borno.feature.ime.ui.hardware.HardwareKeyboardBar
 import com.codepotro.borno.feature.ime.lifecycle.KeyboardViewLifecycleOwner
 import com.codepotro.borno.feature.ime.translit.BengaliBstiEngine
 import com.codepotro.borno.feature.ime.translit.BornoTransliterationManager
+import com.codepotro.borno.feature.ime.translit.BornoLexicon
 import com.codepotro.borno.feature.ime.translit.GenericTransliterationManager
 import com.codepotro.borno.feature.ime.translit.TransliterationManager
 import com.codepotro.borno.feature.ime.ui.emoji.EmojiFontManager
@@ -501,6 +502,19 @@ class KiebordService : InputMethodService() {
         }
 
         ensureLayoutProcessorInitialized(primaryAlphaLayout)
+
+        // Load the larger Borno+ word dictionaries off the UI thread.
+        // They are isolated to the Borno+ transliteration path.
+        serviceScope.launch(Dispatchers.IO) {
+            if (BornoLexicon.initialize(this@KiebordService)) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    if (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
+                        (getTransliterationManager() as? GenericTransliterationManager)?.refreshComposing()
+                        updateSuggestions()
+                    }
+                }
+            }
+        }
 
         val initialLang = if (isBanglaLayout(activeLayout)) "bn" else "en"
         val secondaryLang = if (initialLang == "bn") "en" else "bn"
@@ -4143,6 +4157,39 @@ class KiebordService : InputMethodService() {
 
                 val list = mutableListOf<SuggestionCandidate>()
 
+                val isBornoLayout = activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+                val rememberedChoice = if (
+                    isBornoLayout && preferencesState.bornoRememberSuggestionChoice
+                ) bornoSuggestionChoiceRepo.getChoice(raw) else null
+                val isBornoRememberedChoice = !rememberedChoice.isNullOrEmpty()
+
+                // Keep the user's last selected word first, then prioritize exact
+                // matches from both supplied Borno+ dictionaries.
+                if (!rememberedChoice.isNullOrEmpty()) {
+                    list.add(
+                        SuggestionCandidate(
+                            text = rememberedChoice,
+                            isPrimary = true,
+                            rawInput = raw,
+                            isLearned = true
+                        )
+                    )
+                }
+
+                val dictionaryMatches = if (isBornoLayout) BornoLexicon.lookup(raw) else emptyList()
+                for (word in dictionaryMatches) {
+                    if (list.none { it.text == word }) {
+                        list.add(
+                            SuggestionCandidate(
+                                text = word,
+                                isPrimary = list.none { it.isPrimary },
+                                rawInput = raw,
+                                isLearned = word == rememberedChoice || userDictionaryRepo.isLearned(word)
+                            )
+                        )
+                    }
+                }
+
                 val personalShortcuts = if (raw.isNotBlank()) {
                     personalDictionaryRepo.getShortcutMatches(raw, "bn")
                 } else emptyList()
@@ -4150,21 +4197,15 @@ class KiebordService : InputMethodService() {
                 if (personalShortcuts.isNotEmpty()) {
                     for (entry in personalShortcuts) {
                         if (list.none { it.text == entry.word }) {
-                            list.add(SuggestionCandidate(text = entry.word, isPrimary = list.isEmpty(), rawInput = raw, isLearned = true))
+                            list.add(SuggestionCandidate(text = entry.word, isPrimary = list.none { it.isPrimary }, rawInput = raw, isLearned = true))
                         }
                     }
                     if (list.none { it.text == raw }) {
                         list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                     }
-                } else {
-                    if (preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
-                        list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
-                    }
+                } else if (preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
+                    list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                 }
-
-                val isBornoRememberedChoice = preferencesState.bornoRememberSuggestionChoice &&
-                        activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO &&
-                        bornoSuggestionChoiceRepo.hasChoice(raw)
 
                 if (primaryWord.isNotEmpty() && list.none { it.text == primaryWord }) {
                     list.add(
