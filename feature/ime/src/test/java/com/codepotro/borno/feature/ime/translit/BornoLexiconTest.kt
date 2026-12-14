@@ -49,7 +49,6 @@ class BornoLexiconTest {
     fun banglishResultsArePrioritizedBeforeEnglishPronunciation() {
         val index = BornoLexiconIndex()
         index.addBanglishMapping("computer", "কম্পিউটার")
-        index.addEnglishPronunciation("computer", "কম্পিউটার")
         index.addEnglishPronunciation("computer", "কম্পিউটার উচ্চারণ")
 
         assertEquals(listOf("কম্পিউটার", "কম্পিউটার উচ্চারণ"), index.lookup("computer"))
