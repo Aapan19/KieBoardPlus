@@ -37,7 +37,7 @@ class KiebordPreferencesTest {
     @Test
     fun testBornoRememberSuggestionChoiceDefaultAndMutation() {
         val prefs = KiebordPreferences()
-        assertEquals(false, prefs.bornoRememberSuggestionChoice)
+        assertEquals(true, prefs.bornoRememberSuggestionChoice)
 
         val enabledPrefs = prefs.copy(bornoRememberSuggestionChoice = true)
         assertEquals(true, enabledPrefs.bornoRememberSuggestionChoice)
