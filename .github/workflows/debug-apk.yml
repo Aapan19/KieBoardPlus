@@ -59,6 +59,12 @@ jobs:
           --tests "com.codepotro.borno.feature.ime.translit.PhoneticAutoCorrectTest"
           --no-daemon
 
+      - name: Run keyboard preference default tests
+        run: >-
+          ./gradlew :core:data:testDebugUnitTest
+          --tests "com.codepotro.borno.data.prefs.KiebordPreferencesTest"
+          --no-daemon
+
       - name: Build Debug APK
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
