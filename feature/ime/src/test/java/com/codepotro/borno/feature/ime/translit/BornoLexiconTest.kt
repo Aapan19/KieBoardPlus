@@ -27,6 +27,16 @@ class BornoLexiconTest {
     }
 
     @Test
+    fun sentenceCapitalizationOnlyChangesTheFirstBanglishCharacter() {
+        val index = BornoLexiconIndex()
+        index.addBanglishMapping("mata", "মাটা")
+        index.addBanglishMapping("maTi", "মাটি")
+
+        assertEquals(listOf("মাটা"), index.lookup("Mata"))
+        assertEquals(listOf("মাটি"), index.lookup("maTi"))
+    }
+
+    @Test
     fun englishPronunciationLookupIgnoresEnglishLetterCase() {
         val index = BornoLexiconIndex()
         index.addEnglishPronunciation("about", "অ্যাবাউট")
