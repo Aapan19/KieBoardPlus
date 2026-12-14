@@ -4309,6 +4309,24 @@ class KiebordService : InputMethodService() {
                     }
                 }
 
+                // Short English words (for example "a", "i", "be", "to") overlap
+                // with ordinary Banglish input. Keep their pronunciation available,
+                // but below the native phonetic candidates rather than overriding them.
+                if (isBornoLayout && raw.length < 3) {
+                    val shortEnglishPronunciation = BornoLexicon.englishPronunciation(raw)
+                    if (!shortEnglishPronunciation.isNullOrEmpty() &&
+                        list.size < 12 && list.none { it.text == shortEnglishPronunciation }
+                    ) {
+                        list.add(
+                            SuggestionCandidate(
+                                text = shortEnglishPronunciation,
+                                isPrimary = list.none { it.isPrimary },
+                                rawInput = raw
+                            )
+                        )
+                    }
+                }
+
                 // 5. Dictionary completions from bn.dict matching primary transliteration prefix
                 if (primaryWord.isNotEmpty() && list.size < 12) {
                     val dictMatches = if (preferencesState.bengaliSmartPhonetic && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
