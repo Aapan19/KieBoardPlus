@@ -37,7 +37,13 @@ internal class BornoLexiconIndex {
      */
     fun lookup(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
-        val banglishMatches = banglish[raw]
+        // Sentence-start capitalization may change only the first character.
+        // Keep interior capitals intact because they can encode different sounds.
+        val banglishMatches = banglish[raw] ?: if (raw.length > 1 && raw[0].isUpperCase()) {
+            banglish[raw.replaceFirstChar { it.lowercase(Locale.ROOT) }]
+        } else {
+            null
+        }
         val englishMatch = englishPronunciations[raw.lowercase(Locale.ROOT)]
 
         if (banglishMatches == null || banglishMatches.isEmpty()) {
