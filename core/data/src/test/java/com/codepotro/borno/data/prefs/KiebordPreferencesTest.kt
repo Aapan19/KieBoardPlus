@@ -44,6 +44,20 @@ class KiebordPreferencesTest {
     }
 
     @Test
+    fun testRequestedPreferenceDefaultsAndMutation() {
+        val prefs = KiebordPreferences()
+        assertEquals(false, prefs.nextWordPrediction)
+        assertEquals(false, prefs.hardwareKeyboardEnabled)
+
+        val enabled = prefs.copy(
+            nextWordPrediction = true,
+            hardwareKeyboardEnabled = true
+        )
+        assertEquals(true, enabled.nextWordPrediction)
+        assertEquals(true, enabled.hardwareKeyboardEnabled)
+    }
+
+    @Test
     fun testFastDeleteEnabledDefaultAndMutation() {
         val prefs = KiebordPreferences()
         assertEquals(false, prefs.fastDeleteEnabled)
