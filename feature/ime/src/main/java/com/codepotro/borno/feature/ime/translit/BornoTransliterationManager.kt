@@ -47,13 +47,15 @@ open class GenericTransliterationManager(
         if (!customChoice.isNullOrEmpty()) {
             return customChoice
         }
-        // Exact Borno+ dictionary words take priority over phonetic heuristics.
+        // Keep manually curated Borno+ corrections ahead of broad dictionary
+        // matches when the two disagree (for example, kono -> কোনো).
+        if (isAutoCorrectEnabled && layoutId == "bn_borno") {
+            PhoneticAutoCorrect.lookupBornoAlias(raw)?.let { return it }
+        }
+        // Exact Borno+ dictionary words take priority over generated phonetics.
         // This dictionary remains active even when optional auto-correction is disabled.
         if (layoutId == "bn_borno") {
             BornoLexicon.lookup(raw).firstOrNull()?.let { return it }
-        }
-        if (isAutoCorrectEnabled && layoutId == "bn_borno") {
-            PhoneticAutoCorrect.lookupBornoAlias(raw)?.let { return it }
         }
         if (!NativeEngine.isAvailable()) return raw
         val target = if (isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_avro")) {
