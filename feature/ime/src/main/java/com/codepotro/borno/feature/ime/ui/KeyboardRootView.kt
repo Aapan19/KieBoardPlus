@@ -179,6 +179,23 @@ fun resolveEffectiveKey(
     }
 }
 
+fun shouldShowKeyPopup(
+    key: KeyDef,
+    shiftState: ShiftState,
+    showKeyPopups: Boolean,
+    isNumberLayout: Boolean,
+    includePrimaryShortcuts: Boolean = true,
+    primaryShortcutsSecondary: Boolean = true
+): Boolean {
+    if (!showKeyPopups) return false
+    if (!isNumberLayout) return true
+    return key.moreKeys(
+        shiftState,
+        includePrimaryShortcuts = includePrimaryShortcuts,
+        primaryShortcutsSecondary = primaryShortcutsSecondary
+    ).isNotEmpty()
+}
+
 val LocalResetOneShotShift = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
@@ -780,7 +797,7 @@ fun KeyboardRootView(
         shiftState
     }
     val isShiftActive = effectiveShiftState != ShiftState.UNSHIFTED
-    val isSymbolLayout = displayLayout.isSymbolsLayout()
+    val isSymbolLayout = displayLayout.isSymbolsLayout() && !isNumberLayout
     val isMoreSymbolsLayout = displayLayout.isMoreSymbolsLayout()
     val baseAlphaLayout = if (isSymbolLayout) (if (isSlidingSymbolMode) layout else primaryAlphaLayout) else displayLayout
 
@@ -1724,8 +1741,8 @@ fun KeyboardRootView(
                         modifier = Modifier
                             .fillMaxSize()
                             .onGloballyPositioned { keyboardColumnCoords = it }
-                            .pointerInput(areKeysInteractive) {
-                                if (!areKeysInteractive) return@pointerInput
+                            .pointerInput(areKeysInteractive, displayLayout.id, keyboardRows) {
+                                if (!areKeysInteractive || displayLayout.id == "num_extended") return@pointerInput
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = true)
                                     if (moreKeysState != null) return@awaitEachGesture
@@ -2095,7 +2112,14 @@ fun KeyboardRootView(
                                 showKeyBorders = showKeyBorders,
                                 showKeyShadows = showKeyShadows,
                                 showSecondaryKeys = showSecondaryKeys && !isTopNumberRow,
-                                showKeyPopups = showKeyPopups,
+                                showKeyPopups = shouldShowKeyPopup(
+                                    key = effectiveKey,
+                                    shiftState = cellShiftState,
+                                    showKeyPopups = showKeyPopups,
+                                    isNumberLayout = isNumberLayout,
+                                    includePrimaryShortcuts = longPressPrimaryShortcutsEnabled,
+                                    primaryShortcutsSecondary = longPressPrimaryShortcutsSecondary
+                                ),
                                 compactGaps = isDisplayBornoEasy && !isBottomRow,
                                 isInteractive = areKeysInteractive,
                                 rowHeight = currentRowHeight,
@@ -2127,13 +2151,13 @@ fun KeyboardRootView(
                                 cursorTrackpadEnabled = cursorTrackpadEnabled,
                                 onFastDelete = onFastDelete,
                                 onSpacebarSwipeMove = { deltaX ->
-                                    if (n > 1) {
+                                    if (!isNumberLayout && n > 1) {
                                         isSpacebarSwiping = true
                                         spacebarSwipeDeltaX = deltaX
                                     }
                                 },
                                 onSpacebarSwipeEnd = { finalDeltaX ->
-                                    if (isSpacebarSwiping && n > 1) {
+                                    if (!isNumberLayout && isSpacebarSwiping && n > 1) {
                                         val newLayoutId = SpacebarLayoutSwipeHelper.resolveSwipeTargetLayoutId(
                                             effectiveLayoutList = effectiveLayoutList,
                                             activeAlphaLayoutId = activeAlphaLayoutId,
@@ -3703,7 +3727,12 @@ private fun NumberPadExtendedLayout(
                                 showKeyBorders = showKeyBorders,
                                 showKeyShadows = showKeyShadows,
                                 showSecondaryKeys = showSecondaryKeys,
-                                showKeyPopups = showKeyPopups,
+                                showKeyPopups = shouldShowKeyPopup(
+                                    key = key,
+                                    shiftState = ShiftState.UNSHIFTED,
+                                    showKeyPopups = showKeyPopups,
+                                    isNumberLayout = true
+                                ),
                                 compactGaps = false,
                                 isInteractive = areKeysInteractive,
                                 rowHeight = numberUpperRowHeight,
@@ -3760,7 +3789,12 @@ private fun NumberPadExtendedLayout(
                     showKeyBorders = showKeyBorders,
                     showKeyShadows = showKeyShadows,
                     showSecondaryKeys = showSecondaryKeys,
-                    showKeyPopups = showKeyPopups,
+                    showKeyPopups = shouldShowKeyPopup(
+                        key = effectiveKey,
+                        shiftState = ShiftState.UNSHIFTED,
+                        showKeyPopups = showKeyPopups,
+                        isNumberLayout = true
+                    ),
                     compactGaps = false,
                     isInteractive = areKeysInteractive,
                     rowHeight = bottomRowHeight,

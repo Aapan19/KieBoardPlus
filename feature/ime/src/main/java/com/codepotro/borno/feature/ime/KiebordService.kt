@@ -321,6 +321,11 @@ class KiebordService : InputMethodService() {
     private lateinit var hardwareKeyboardDetector: HardwareKeyboardDetector
     private var isHardwareKeyboardConnected by mutableStateOf(false)
     private var hardwareForceExpandSoftKeyboard by mutableStateOf(false)
+    private var lastSessionPackageName: String? = null
+    private var lastSessionFieldId: Int = 0
+    private var lastSessionInputClass: Int = -1
+    private var lastSessionIsPassword: Boolean = false
+    private var lastSessionInitWasSameEditorRestart: Boolean = false
     private var sessionInitializedInOnStartInput: Boolean = false
     private var hardwareKeyProcessorInstance: HardwareKeyEventProcessor? = null
 
@@ -583,7 +588,7 @@ class KiebordService : InputMethodService() {
             lastShiftTapTime = 0L
             primaryAlphaLayout = targetPrimary
             ensureLayoutProcessorInitialized(targetPrimary)
-            if (!isSymbolsMode) {
+            if (!isSymbolsMode && !PredefinedLayouts.isNumberLayout(activeLayout.id)) {
                 activeLayout = targetPrimary
             }
             updateAutoCapitalizationState()
@@ -1136,6 +1141,7 @@ class KiebordService : InputMethodService() {
 
     override fun onWindowHidden() {
         isImeWindowVisible = false
+        clearLastEditorSessionSignature()
         stopVoiceTypingSession()
         finishComposing()
         lastDeletedBatchState = null
@@ -1145,6 +1151,7 @@ class KiebordService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        clearLastEditorSessionSignature()
         stopVoiceTypingSession()
         finishComposing()
         symbolModeAutoReturn.reset()
@@ -1154,17 +1161,48 @@ class KiebordService : InputMethodService() {
         super.onFinishInput()
     }
 
+    private fun clearLastEditorSessionSignature() {
+        lastSessionPackageName = null
+        lastSessionFieldId = 0
+        lastSessionInputClass = -1
+        lastSessionIsPassword = false
+    }
+
+    private fun isSameEditorRestart(info: EditorInfo?, restarting: Boolean): Boolean {
+        if (!restarting || info == null || lastSessionInputClass == -1) return false
+        val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
+        val isPass = InputModeResolver.isPasswordField(info)
+        return info.packageName == lastSessionPackageName &&
+            info.fieldId == lastSessionFieldId &&
+            inputClass == lastSessionInputClass &&
+            isPass == lastSessionIsPassword
+    }
+
     private fun initializeInputSession(info: EditorInfo?, restarting: Boolean) {
         currentEditorInfoState = info
         lastDeletedBatchState = null
         val isPass = InputModeResolver.isPasswordField(info)
+        val inputType = info?.inputType ?: 0
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val numberLayout = PredefinedLayouts.resolveNumberLayout(inputClass, variation)
+
+        val sameEditorRestart = isSameEditorRestart(info, restarting)
+        lastSessionInitWasSameEditorRestart = sameEditorRestart
+        lastSessionPackageName = info?.packageName
+        lastSessionFieldId = info?.fieldId ?: 0
+        lastSessionInputClass = inputClass
+        lastSessionIsPassword = isPass
+
         if (PredefinedLayouts.isBornoEasy(activeLayout.id) && !isPass) {
             val before = currentInputConnection?.getTextBeforeCursor(10, 0)?.toString() ?: ""
             updateBornoEasyStateFromText(before)
         }
-        isSymbolsMode = false
-        returnNumberLayout = null
-        symbolModeAutoReturn.reset()
+        if (!sameEditorRestart) {
+            isSymbolsMode = false
+            returnNumberLayout = null
+            symbolModeAutoReturn.reset()
+        }
         if (!restarting) {
             shiftState = ShiftState.UNSHIFTED
             lastShiftTapTime = 0L
@@ -1187,22 +1225,21 @@ class KiebordService : InputMethodService() {
             primaryAlphaLayout = layoutRepo.getLayout(resolvedLayoutId)
         }
         ensureLayoutProcessorInitialized(primaryAlphaLayout)
-        val inputType = info?.inputType ?: 0
-        val inputClass = inputType and InputType.TYPE_MASK_CLASS
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        val numberLayout = PredefinedLayouts.resolveNumberLayout(inputClass, variation)
-        activeLayout = when {
-            numberLayout != null -> numberLayout
-            isPass && !isEnglishLayout(primaryAlphaLayout) -> {
-                val enLayout = layoutRepo.getLayout(KiebordPreferences.LAYOUT_EN_QWERTY)
-                ensureLayoutProcessorInitialized(enLayout)
-                enLayout
+        if (!sameEditorRestart) {
+            activeLayout = when {
+                numberLayout != null -> numberLayout
+                isPass && !isEnglishLayout(primaryAlphaLayout) -> {
+                    val enLayout = layoutRepo.getLayout(KiebordPreferences.LAYOUT_EN_QWERTY)
+                    ensureLayoutProcessorInitialized(enLayout)
+                    enLayout
+                }
+                else -> primaryAlphaLayout
             }
-            else -> primaryAlphaLayout
         }
-        if (!isPass) {
+        val isNumOrSym = PredefinedLayouts.isNumberLayout(activeLayout.id) || isSymbolsMode
+        if (!isPass && !isNumOrSym) {
             updateAutoCapitalizationState(currentInputConnection, info)
-        } else {
+        } else if (isPass) {
             shiftState = ShiftState.UNSHIFTED
         }
         getTransliterationManager().reset()
@@ -1224,7 +1261,7 @@ class KiebordService : InputMethodService() {
         selectionAnchor = null
         selectionCursor = null
         hardwareKeyProcessorInstance?.reset()
-        if (!isPass) {
+        if (!isPass && !isNumOrSym) {
             val recomposed = if (lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                 recomposeWordAtCursor(currentInputConnection, lastKnownSelStart, lastKnownSelEnd)
             } else {
@@ -1271,11 +1308,13 @@ class KiebordService : InputMethodService() {
         }
         lifecycleOwner.onStart()
         requestInputWindowInsets()
-        inputSessionId++
         if (!sessionInitializedInOnStartInput) {
             initializeInputSession(info, restarting)
         }
         sessionInitializedInOnStartInput = false
+        if (!lastSessionInitWasSameEditorRestart) {
+            inputSessionId++
+        }
     }
 
     override fun onUpdateSelection(
@@ -2007,7 +2046,7 @@ class KiebordService : InputMethodService() {
                 }
                 val initialShiftState = shiftState
                 val text = key.textToCommit(effectiveShift)
-                symbolModeAutoReturn.onCharacterTyped(isSymbolsMode && activeLayout.isSymbolsLayout(), text)
+                symbolModeAutoReturn.onCharacterTyped(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id), text)
 
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
@@ -2314,7 +2353,7 @@ class KiebordService : InputMethodService() {
                         } catch (_: Exception) {}
                     }
                     activeSuggestions = emptyList()
-                    symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+                    symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
                     return
                 }
 
@@ -2360,7 +2399,7 @@ class KiebordService : InputMethodService() {
                 val textBefore = ic.getTextBeforeCursor(16, 0)
                 val deleteLen = if (!textBefore.isNullOrEmpty()) EmojiSearchCatalog.getDeleteLengthBeforeCursor(textBefore) else 1
                 val deleted = ic.deleteSurroundingText(deleteLen, 0)
-                symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+                symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
                 if (deleted && lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                     lastKnownSelStart = (lastKnownSelStart - deleteLen).coerceAtLeast(0)
                     lastKnownSelEnd = lastKnownSelStart
@@ -2434,7 +2473,7 @@ class KiebordService : InputMethodService() {
             }
             KeyType.SPACE -> {
                 val shouldExitSymbolsOnSpace = symbolModeAutoReturn.shouldReturnToAlphaOnSpace(
-                    isSymbolsMode && activeLayout.isSymbolsLayout()
+                    isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id)
                 )
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
@@ -2884,7 +2923,7 @@ class KiebordService : InputMethodService() {
                 isNumberLayout = isNumLayout,
                 isDirectCommit = isPass || isNumLayout || InputModeResolver.isDirectCommit(editorInfo)
             )
-            symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+            symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
             if (deletedCount > 0 && lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                 lastKnownSelStart = (lastKnownSelStart - deletedCount).coerceAtLeast(0)
                 lastKnownSelEnd = lastKnownSelStart
