@@ -1509,12 +1509,12 @@ fun KeyboardRootView(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.Assignment,
                                         contentDescription = "Quick paste",
-                                        tint = colorScheme.effectiveToolbarForeground,
+                                        tint = colorScheme.keyForeground,
                                         modifier = Modifier.size(pillIconSize)
                                     )
                                     Text(
                                         text = ellipsized,
-                                        color = colorScheme.effectiveToolbarForeground,
+                                        color = colorScheme.keyForeground,
                                         fontSize = pillFontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,

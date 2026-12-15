@@ -294,6 +294,12 @@ class KiebordService : InputMethodService() {
     private val symbolModeAutoReturn = SymbolModeAutoReturnState()
     private var colorScheme by mutableStateOf(KeyboardColorScheme.DefaultDark)
     private var navBarInsetBottomPx by mutableIntStateOf(0)
+    private var inputComposeView: ComposeView? = null
+    private var isImeWindowVisible: Boolean = false
+    private var lastNavBarInsetOrientation: Int = Configuration.ORIENTATION_UNDEFINED
+    private var lastAppliedNavWindowHash: Int = 0
+    private var lastAppliedNavBarColorArgb: Int? = null
+    private var lastAppliedLightNavBars: Boolean? = null
     private var activeSuggestions by mutableStateOf<List<SuggestionCandidate>>(emptyList())
     private lateinit var clipboardManager: SandboxedClipboardManager
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
@@ -601,6 +607,11 @@ class KiebordService : InputMethodService() {
             val isDark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             colorScheme = com.codepotro.borno.theme.ThemeRepository.getInstance(this).getColorScheme(preferencesState.theme, this, isDark = isDark)
         }
+        if (newConfig.orientation != lastNavBarInsetOrientation) {
+            lastNavBarInsetOrientation = newConfig.orientation
+            navBarInsetBottomPx = 0
+            requestInputWindowInsets(postFollowUp = true)
+        }
         syncNavigationBarAppearance()
     }
 
@@ -626,35 +637,75 @@ class KiebordService : InputMethodService() {
         return fallback
     }
 
+    private fun resolveNavBarBottomInsetPx(insets: WindowInsetsCompat): Int {
+        val visibleBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val stableBottom = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom
+            maxOf(visibleBottom, stableBottom)
+        } else {
+            visibleBottom
+        }
+        return resolved.coerceAtLeast(0)
+    }
+
+    private fun requestInputWindowInsets(postFollowUp: Boolean = false) {
+        val composeView = inputComposeView
+        val decorView = window?.window?.decorView
+        when {
+            composeView != null && composeView.isAttachedToWindow -> ViewCompat.requestApplyInsets(composeView)
+            decorView != null && decorView.isAttachedToWindow -> ViewCompat.requestApplyInsets(decorView)
+        }
+        if (postFollowUp) {
+            val postTarget: View = composeView ?: decorView ?: return
+            postTarget.post {
+                if (!isImeWindowVisible) return@post
+                val currentView = inputComposeView ?: window?.window?.decorView ?: return@post
+                if (currentView.isAttachedToWindow) {
+                    ViewCompat.requestApplyInsets(currentView)
+                }
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun syncNavigationBarAppearance(win: Window? = window?.window) {
+    private fun syncNavigationBarAppearance(win: Window? = window?.window, force: Boolean = false) {
         val targetWindow = win ?: return
         try {
-            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
-            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-
+            val targetColorArgb: Int
+            val targetLightNavBars: Boolean
             if (preferencesState.isFloatingMode && !isCompactHardwareBarMode()) {
-                targetWindow.navigationBarColor = android.graphics.Color.TRANSPARENT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    targetWindow.isNavigationBarContrastEnforced = false
-                }
+                targetColorArgb = android.graphics.Color.TRANSPARENT
                 val isSystemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = !isSystemDark
+                targetLightNavBars = !isSystemDark
             } else {
                 val navBgColor = resolveNavigationBarColor()
-                targetWindow.navigationBarColor = navBgColor.toArgb()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    targetWindow.isNavigationBarContrastEnforced = false
-                }
-                val isDarkNavBg = ThemeColorUtils.isColorDark(navBgColor)
-                WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = !isDarkNavBg
+                targetColorArgb = navBgColor.toArgb()
+                targetLightNavBars = !ThemeColorUtils.isColorDark(navBgColor)
             }
+
+            val winHash = System.identityHashCode(targetWindow)
+            if (!force &&
+                winHash == lastAppliedNavWindowHash &&
+                lastAppliedNavBarColorArgb == targetColorArgb &&
+                lastAppliedLightNavBars == targetLightNavBars
+            ) {
+                return
+            }
+
+            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
+            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            targetWindow.navigationBarColor = targetColorArgb
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                targetWindow.isNavigationBarContrastEnforced = false
+            }
+            WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = targetLightNavBars
+
+            lastAppliedNavWindowHash = winHash
+            lastAppliedNavBarColorArgb = targetColorArgb
+            lastAppliedLightNavBars = targetLightNavBars
         } catch (_: Exception) {}
     }
 
@@ -684,7 +735,7 @@ class KiebordService : InputMethodService() {
         super.onConfigureWindow(win, false, isCandidatesOnly)
         lifecycleOwner.attachToView(win.decorView)
         updateWindowLayoutForFloating(preferencesState.isFloatingMode)
-        syncNavigationBarAppearance(win)
+        syncNavigationBarAppearance(win, force = true)
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -730,12 +781,25 @@ class KiebordService : InputMethodService() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(lifecycleOwner))
             lifecycleOwner.attachToView(this)
         }
+        inputComposeView = composeView
+        lastNavBarInsetOrientation = resources.configuration.orientation
 
-        ViewCompat.setOnApplyWindowInsetsListener(composeView) { _, insets ->
-            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            navBarInsetBottomPx = nav.bottom.coerceAtLeast(0)
+        ViewCompat.setOnApplyWindowInsetsListener(composeView) { view, insets ->
+            val bottomPx = resolveNavBarBottomInsetPx(insets)
+            val orientation = resources.configuration.orientation
+            if (bottomPx > 0 || isImeWindowVisible || view.isShown || orientation != lastNavBarInsetOrientation) {
+                navBarInsetBottomPx = bottomPx
+                lastNavBarInsetOrientation = orientation
+            }
             insets
         }
+        composeView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                ViewCompat.requestApplyInsets(v)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        })
 
         composeView.setContent {
             val compactHardwareMode = isCompactHardwareBarMode()
@@ -743,6 +807,7 @@ class KiebordService : InputMethodService() {
                 updateWindowLayoutForFloating(preferencesState.isFloatingMode)
                 syncNavigationBarAppearance()
                 window?.window?.decorView?.requestLayout()
+                requestInputWindowInsets(postFollowUp = true)
             }
             androidx.compose.runtime.LaunchedEffect(colorScheme) {
                 syncNavigationBarAppearance()
@@ -1009,13 +1074,14 @@ class KiebordService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        isImeWindowVisible = true
         if (resetPanelsOnNextShow) {
             resetPanelsOnNextShow = false
             inputSessionId++
         }
         lifecycleOwner.onStart()
         syncNavigationBarAppearance()
-        window?.window?.decorView?.let { ViewCompat.requestApplyInsets(it) }
+        requestInputWindowInsets(postFollowUp = true)
         val info = currentEditorInfoState ?: currentInputEditorInfo
         if (!InputModeResolver.isPasswordField(info)) {
             clipboardManager.syncFromSystemClipboard(this)
@@ -1069,12 +1135,12 @@ class KiebordService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        isImeWindowVisible = false
         stopVoiceTypingSession()
         finishComposing()
         lastDeletedBatchState = null
         resetPanelsOnNextShow = true
         super.onWindowHidden()
-        navBarInsetBottomPx = 0
         lifecycleOwner.onStop()
     }
 
@@ -1185,6 +1251,7 @@ class KiebordService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        isImeWindowVisible = true
         if (!::voiceInputManager.isInitialized || !voiceInputManager.isListening) {
             voiceSessionTracker.reset()
         }
@@ -1203,6 +1270,7 @@ class KiebordService : InputMethodService() {
             lifecycleOwner.attachToView(decorView)
         }
         lifecycleOwner.onStart()
+        requestInputWindowInsets()
         inputSessionId++
         if (!sessionInitializedInOnStartInput) {
             initializeInputSession(info, restarting)
@@ -1442,6 +1510,11 @@ class KiebordService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isImeWindowVisible = false
+        inputComposeView = null
+        lastAppliedNavWindowHash = 0
+        lastAppliedNavBarColorArgb = null
+        lastAppliedLightNavBars = null
         try {
             userUnlockedReceiver?.let { unregisterReceiver(it) }
             userUnlockedReceiver = null

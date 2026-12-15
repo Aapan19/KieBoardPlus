@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.data.prefs.KiebordPreferences
 import com.codepotro.borno.feature.ime.hardware.HardwareKeyboardDetector
+import kotlin.math.roundToInt
 
 @Composable
 fun PreferencesScreen(
@@ -283,10 +284,15 @@ fun PreferencesScreen(
                 subtitle = "Hold duration required to trigger more-keys and symbols",
                 value = delayMs.toFloat(),
                 valueRange = 100f..600f,
-                steps = 9,
+                steps = 0,
                 valueLabel = delayLabel,
                 position = GroupPosition.TOP,
-                onValueChange = { onUpdateLongPressDelay(it.toInt()) }
+                onValueChange = {
+                    val next = it.roundToInt().coerceIn(100, 600)
+                    if (next != delayMs) {
+                        onUpdateLongPressDelay(next)
+                    }
+                }
             )
 
             SettingsToggleItem(
