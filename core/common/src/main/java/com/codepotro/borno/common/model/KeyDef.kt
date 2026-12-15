@@ -166,14 +166,14 @@ data class KeyDef(
             if (!includePrimaryShortcuts) {
                 return items.filterNot { isPrimaryShortcutToken(it) }
             }
-            if (!primaryShortcutsSecondary) {
+            if (!primaryShortcutsSecondary || items.isEmpty() || !isPrimaryShortcutToken(items.first())) {
                 return items
             }
             val (shortcuts, others) = items.partition { isPrimaryShortcutToken(it) }
             return if (shortcuts.isEmpty() || others.isEmpty()) {
                 items
             } else {
-                others + shortcuts
+                listOf(others.first()) + shortcuts + others.drop(1)
             }
         }
     }

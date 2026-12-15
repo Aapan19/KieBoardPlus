@@ -137,14 +137,34 @@ class KeyDefTest {
             moreKeys = listOf("ACTION_COPY", "'", "ç"),
             shiftedMoreKeys = listOf("ACTION_COPY")
         )
+        val cSecondary = cKey.moreKeys(
+            ShiftState.UNSHIFTED,
+            includePrimaryShortcuts = true,
+            primaryShortcutsSecondary = true
+        )
+        assertEquals(listOf("'", "ACTION_COPY", "ç"), cSecondary)
+        // Re-applying preference (e.g. when opening MoreKeys popup) must stay idempotent
         assertEquals(
-            listOf("'", "ç", "ACTION_COPY"),
-            cKey.moreKeys(ShiftState.UNSHIFTED, includePrimaryShortcuts = true, primaryShortcutsSecondary = true)
+            listOf("'", "ACTION_COPY", "ç"),
+            KeyDef.applyPrimaryShortcutPreference(
+                items = cSecondary,
+                includePrimaryShortcuts = true,
+                primaryShortcutsSecondary = true
+            )
         )
         // Shortcut-only key stays unchanged when shortcuts are enabled
         assertEquals(
             listOf("ACTION_COPY"),
             cKey.moreKeys(ShiftState.ONE_SHOT, includePrimaryShortcuts = true, primaryShortcutsSecondary = true)
+        )
+        // Multi-item keys where the shortcut was already non-leading stay unchanged
+        val conjunctKey = KeyDef(
+            label = "স",
+            moreKeys = listOf("স্ত", "স্থ", "স্প", "ACTION_SELECT_ALL")
+        )
+        assertEquals(
+            listOf("স্ত", "স্থ", "স্প", "ACTION_SELECT_ALL"),
+            conjunctKey.moreKeys(ShiftState.UNSHIFTED, includePrimaryShortcuts = true, primaryShortcutsSecondary = true)
         )
 
         val commaKey = KeyDef(
