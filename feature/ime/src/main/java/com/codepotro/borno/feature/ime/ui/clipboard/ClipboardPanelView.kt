@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,11 +43,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.feature.ime.clipboard.ClipboardEntry
+import com.codepotro.borno.feature.ime.clipboard.ClipboardScrollPositionStore
 import com.codepotro.borno.theme.KiebordTheme
 import com.codepotro.borno.theme.ThemeColorUtils
 
@@ -78,7 +83,8 @@ fun ClipboardPanelView(
     onClose: () -> Unit,
     height: Dp,
     modifier: Modifier = Modifier,
-    onSyncRequest: (() -> Unit)? = null
+    onSyncRequest: (() -> Unit)? = null,
+    scrollPositionStore: ClipboardScrollPositionStore = ClipboardScrollPositionStore.Default
 ) {
     LaunchedEffect(Unit) {
         onSyncRequest?.invoke()
@@ -272,54 +278,93 @@ fun ClipboardPanelView(
                     )
                 }
             } else {
-                LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(gridSpacing),
-                    verticalItemSpacing = gridSpacing,
-                    contentPadding = PaddingValues(bottom = 8.dp, top = 2.dp)
-                ) {
-                    // Recent section FIRST (above)
-                    if (currentFilter == ClipboardFilter.ALL && recentClips.isNotEmpty()) {
-                        item(span = StaggeredGridItemSpan.FullLine) {
-                            Text(
-                                text = "Recent",
-                                color = colorScheme.keyForeground.copy(alpha = 0.6f),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
-                            )
+                key(currentFilter) {
+                    val filterKey = if (currentFilter == ClipboardFilter.PINNED) {
+                        ClipboardScrollPositionStore.FILTER_PINNED
+                    } else {
+                        ClipboardScrollPositionStore.FILTER_ALL
+                    }
+                    val totalGridItems = ClipboardScrollPositionStore.computeGridItemCount(
+                        showRecentSection = currentFilter == ClipboardFilter.ALL,
+                        recentCount = recentClips.size,
+                        pinnedCount = pinnedClips.size
+                    )
+                    val initialPosition = remember(filterKey, scrollPositionStore) {
+                        scrollPositionStore.resolveForItemCount(filterKey, totalGridItems)
+                    }
+                    val gridState = rememberLazyStaggeredGridState(
+                        initialFirstVisibleItemIndex = initialPosition.firstVisibleItemIndex,
+                        initialFirstVisibleItemScrollOffset = initialPosition.firstVisibleItemScrollOffset
+                    )
+
+                    LaunchedEffect(gridState, filterKey, scrollPositionStore) {
+                        snapshotFlow {
+                            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                        }.collect { (index, offset) ->
+                            scrollPositionStore.save(filterKey, index, offset)
                         }
-                        items(recentClips, key = { it.id }) { entry ->
-                            ClipboardCard(
-                                entry = entry,
-                                onClick = { onClipClick(entry) },
-                                onLongClick = { previewEntry = entry },
-                                onTogglePin = { onTogglePin(entry) },
-                                isCompact = isCompact
+                    }
+
+                    DisposableEffect(gridState, filterKey, scrollPositionStore) {
+                        onDispose {
+                            scrollPositionStore.save(
+                                filterKey,
+                                gridState.firstVisibleItemIndex,
+                                gridState.firstVisibleItemScrollOffset
                             )
                         }
                     }
 
-                    // Pinned section SECOND (below)
-                    if (pinnedClips.isNotEmpty()) {
-                        item(span = StaggeredGridItemSpan.FullLine) {
-                            Text(
-                                text = "Pinned",
-                                color = colorScheme.accentColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
-                            )
+                    LazyVerticalStaggeredGrid(
+                        state = gridState,
+                        columns = StaggeredGridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+                        verticalItemSpacing = gridSpacing,
+                        contentPadding = PaddingValues(bottom = 8.dp, top = 2.dp)
+                    ) {
+                        // Recent section FIRST (above)
+                        if (currentFilter == ClipboardFilter.ALL && recentClips.isNotEmpty()) {
+                            item(key = "header_recent", span = StaggeredGridItemSpan.FullLine) {
+                                Text(
+                                    text = "Recent",
+                                    color = colorScheme.keyForeground.copy(alpha = 0.6f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(recentClips, key = { it.id }) { entry ->
+                                ClipboardCard(
+                                    entry = entry,
+                                    onClick = { onClipClick(entry) },
+                                    onLongClick = { previewEntry = entry },
+                                    onTogglePin = { onTogglePin(entry) },
+                                    isCompact = isCompact
+                                )
+                            }
                         }
-                        items(pinnedClips, key = { it.id }) { entry ->
-                            ClipboardCard(
-                                entry = entry,
-                                onClick = { onClipClick(entry) },
-                                onLongClick = { previewEntry = entry },
-                                onTogglePin = { onTogglePin(entry) },
-                                isCompact = isCompact
-                            )
+
+                        // Pinned section SECOND (below)
+                        if (pinnedClips.isNotEmpty()) {
+                            item(key = "header_pinned", span = StaggeredGridItemSpan.FullLine) {
+                                Text(
+                                    text = "Pinned",
+                                    color = colorScheme.accentColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(pinnedClips, key = { it.id }) { entry ->
+                                ClipboardCard(
+                                    entry = entry,
+                                    onClick = { onClipClick(entry) },
+                                    onLongClick = { previewEntry = entry },
+                                    onTogglePin = { onTogglePin(entry) },
+                                    isCompact = isCompact
+                                )
+                            }
                         }
                     }
                 }
