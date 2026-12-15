@@ -26,6 +26,8 @@ class LayoutRepository private constructor(private val context: Context) {
     private val cache = ConcurrentHashMap<String, KeyboardLayoutDef>()
     @Volatile
     private var cachedAvailableLayouts: List<LayoutItemMeta>? = null
+    @Volatile
+    var onLayoutsChanged: (() -> Unit)? = null
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -63,7 +65,10 @@ class LayoutRepository private constructor(private val context: Context) {
         for ((id, layout) in predefinedById) {
             cache[id] = layout
         }
+        onLayoutsChanged?.invoke()
     }
+
+    fun getAllLoadedLayouts(): List<KeyboardLayoutDef> = cache.values.distinctBy { it.id }
 
     fun preload() {
         runCatching {
@@ -98,6 +103,7 @@ class LayoutRepository private constructor(private val context: Context) {
                     cache[layout.id] = layout
                     layout.effectiveSymbolsLayout()?.let { cache[it.id] = it }
                     layout.effectiveMoreSymbolsLayout()?.let { cache[it.id] = it }
+                    onLayoutsChanged?.invoke()
                     return layout
                 } catch (_: Exception) {}
             }
@@ -115,6 +121,7 @@ class LayoutRepository private constructor(private val context: Context) {
                     cache[name] = layout
                     layout.effectiveSymbolsLayout()?.let { cache[it.id] = it }
                     layout.effectiveMoreSymbolsLayout()?.let { cache[it.id] = it }
+                    onLayoutsChanged?.invoke()
                     return layout
                 }
             } catch (_: Exception) {}
@@ -226,6 +233,7 @@ class LayoutRepository private constructor(private val context: Context) {
             layout.effectiveSymbolsLayout()?.let { cache[it.id] = it }
             layout.effectiveMoreSymbolsLayout()?.let { cache[it.id] = it }
             cachedAvailableLayouts = null
+            onLayoutsChanged?.invoke()
             layout
         }
     }
@@ -238,6 +246,7 @@ class LayoutRepository private constructor(private val context: Context) {
             removed?.effectiveSymbolsLayout()?.let { cache.remove(it.id) }
             removed?.effectiveMoreSymbolsLayout()?.let { cache.remove(it.id) }
             cachedAvailableLayouts = null
+            onLayoutsChanged?.invoke()
         }
         return deleted
     }

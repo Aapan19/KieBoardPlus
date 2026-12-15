@@ -142,6 +142,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.theme.KiebordTheme
 import com.codepotro.borno.theme.KeyboardColorScheme
+import com.codepotro.borno.theme.PerKeyReferenceLayouts
+import com.codepotro.borno.theme.PerKeyRowRole
 import com.codepotro.borno.theme.ThemeColorUtils
 import com.codepotro.borno.theme.effectiveToolbarBackground
 import com.codepotro.borno.theme.effectiveToolbarForeground
@@ -703,6 +705,14 @@ fun KeyboardRootView(
         } else null
     } else null
     val context = LocalContext.current
+    remember(context) {
+        if (!PerKeyReferenceLayouts.hasProvider) {
+            val repo = com.codepotro.borno.data.layout.LayoutRepository.getInstance(context)
+            repo.onLayoutsChanged = { PerKeyReferenceLayouts.notifyChanged() }
+            PerKeyReferenceLayouts.registerProvider { repo.getAllLoadedLayouts() }
+        }
+        true
+    }
     var isClipboardOpen by remember { mutableStateOf(false) }
     var undoActionPillState by remember { mutableStateOf<UndoRedoPillState?>(null) }
     val quickPasteClip = clipboardManager?.quickPasteClip
@@ -801,7 +811,7 @@ fun KeyboardRootView(
     val isMoreSymbolsLayout = displayLayout.isMoreSymbolsLayout()
     val baseAlphaLayout = if (isSymbolLayout) (if (isSlidingSymbolMode) layout else primaryAlphaLayout) else displayLayout
 
-    val keyboardRows: List<KeyRow> = remember(displayLayout, baseAlphaLayout, showNumberRow, extraRowOverrides, isShiftActive, isBornoEasyKarMode, bornoEasyTypedCluster, showGlobeKey) {
+    val (keyboardRows, coreRowStartIndex) = remember(displayLayout, baseAlphaLayout, showNumberRow, extraRowOverrides, isShiftActive, isBornoEasyKarMode, bornoEasyTypedCluster, showGlobeKey) {
         val numberRow: List<KeyRow> = if (showNumberRow && !isNumberLayout && !isMoreSymbolsLayout) {
             val baseRow = displayLayout.numberRow
                 ?: (if (isSymbolLayout) baseAlphaLayout.numberRow else null)
@@ -830,7 +840,7 @@ fun KeyboardRootView(
             displayLayout.rows
         }
         val allRows = numberRow + extraRowsToRender + coreRowsToRender
-        if (!showGlobeKey) {
+        val finalRows = if (!showGlobeKey) {
             allRows.map { row ->
                 if (row.keys.any { it.type == KeyType.SWITCH_LANGUAGE }) {
                     val removedWeight = row.keys.filter { it.type == KeyType.SWITCH_LANGUAGE }.sumOf { it.widthWeight.toDouble() }.toFloat()
@@ -851,6 +861,7 @@ fun KeyboardRootView(
         } else {
             allRows
         }
+        Pair(finalRows, numberRow.size + extraRowsToRender.size)
     }
 
     val isQwertyBasedLayout = displayLayout.isQwertyBased()
@@ -2060,6 +2071,15 @@ fun KeyboardRootView(
                         val isBottomRow = rowIndex == keyboardRows.lastIndex
                         val isTopNumberRow = hasTopNumberRow && rowIndex == 0
                         val isMoreSymbolsTopRow = isMoreSymbolsLayout && showNumberRow && rowIndex == 0
+                        val rowRole = PerKeyRowRole.resolveForRow(
+                            rowIndex = rowIndex,
+                            rowKeys = row.keys,
+                            isTopNumberRow = isTopNumberRow,
+                            isBottomRow = isBottomRow,
+                            isNumberLayout = isNumberLayout,
+                            isSymbolLayout = isSymbolLayout,
+                            coreAlphaRowOffset = rowIndex - coreRowStartIndex
+                        )
                         val currentRowHeight = when {
                             isBottomRow -> bottomRowHeight
                             isTopNumberRow || isMoreSymbolsTopRow -> (50 * scaleFactor).dp
@@ -2088,6 +2108,7 @@ fun KeyboardRootView(
                             )
                         }
 
+                        var charIdx = 0
                         row.keys.forEachIndexed { keyIndex, key ->
                             val effectiveKey = resolveEffectiveKey(
                                 key = key,
@@ -2098,6 +2119,7 @@ fun KeyboardRootView(
                             )
 
                             val cellShiftState = if (isTopNumberRow) ShiftState.UNSHIFTED else effectiveShiftState
+                            val cellCharKeyIndex = if (effectiveKey.type == KeyType.CHARACTER) charIdx++ else -1
 
                             key("cell_${rowIndex}_$keyIndex") {
                                 KeycapView(
@@ -2106,6 +2128,8 @@ fun KeyboardRootView(
                                 actionKeyVisual = actionKeyVisual,
                                 rowIndex = rowIndex,
                                 keyIndex = keyIndex,
+                                rowRole = rowRole,
+                                charKeyIndex = cellCharKeyIndex,
                                 isBottomRow = isBottomRow,
                                 isSlidingSymbolMode = isSlidingSymbolMode,
                                 isSlidingShiftMode = isSlidingShiftMode,

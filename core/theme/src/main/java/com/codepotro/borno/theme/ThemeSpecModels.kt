@@ -1,4 +1,4 @@
-﻿package com.codepotro.borno.theme
+package com.codepotro.borno.theme
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -27,6 +27,7 @@ import com.codepotro.borno.common.model.KeyType
 import com.codepotro.borno.common.model.ShiftState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
@@ -316,6 +317,39 @@ data class KeyboardThemeSpec(
     val perKeyOverrides: Map<String, KeycapStyleSpec> = emptyMap(),
     val backgroundImageBase64: String? = null
 ) {
+    @Transient
+    @Volatile
+    private var cachedPerKeyIndex: PerKeyRowPatternIndex<KeycapStyleSpec>? = null
+
+    @Transient
+    @Volatile
+    private var cachedPerKeyIndexVersion: Int = Int.MIN_VALUE
+
+    private fun perKeyIndex(): PerKeyRowPatternIndex<KeycapStyleSpec> {
+        val refVersion = PerKeyReferenceLayouts.version
+        val cached = cachedPerKeyIndex
+        if (cached != null && cachedPerKeyIndexVersion == refVersion) return cached
+        val built = PerKeyRowPatternIndex.build(perKeyOverrides, PerKeyReferenceLayouts.currentLayouts())
+        cachedPerKeyIndex = built
+        cachedPerKeyIndexVersion = refVersion
+        return built
+    }
+
+    fun baseKeycapStyle(key: KeyDef): KeycapStyleSpec = when (key.type) {
+        KeyType.ACTION -> actionKey
+        KeyType.SPACE -> spaceKey ?: characterKey
+        KeyType.SHIFT,
+        KeyType.DELETE,
+        KeyType.SYMBOLS,
+        KeyType.SWITCH_LANGUAGE,
+        KeyType.EMOJI,
+        KeyType.MORE_KEYS -> functionalKey
+        KeyType.CHARACTER -> {
+            val isComma = key.label == "," || key.label == "،"
+            if (isComma) functionalKey else characterKey
+        }
+    }
+
     /**
      * Resolves the styling for an individual key by checking:
      * 1. Coordinate index override ("rowIndex_keyIndex", e.g. "3_4")
@@ -326,54 +360,31 @@ data class KeyboardThemeSpec(
     fun resolveKeycapStyle(
         rowIndex: Int,
         keyIndex: Int,
-        key: KeyDef
+        key: KeyDef,
+        rowRole: Int = PerKeyRowRole.NONE,
+        charKeyIndex: Int = keyIndex
     ): KeycapStyleSpec {
-        val base = when (key.type) {
-            KeyType.ACTION -> actionKey
-            KeyType.SPACE -> spaceKey ?: characterKey
-            KeyType.SHIFT,
-            KeyType.DELETE,
-            KeyType.SYMBOLS,
-            KeyType.SWITCH_LANGUAGE,
-            KeyType.EMOJI,
-            KeyType.MORE_KEYS -> functionalKey
-            KeyType.CHARACTER -> {
-                val isComma = key.label == "," || key.label == "،"
-                if (isComma) functionalKey else characterKey
-            }
-        }
-
-        val typeOverride = perKeyOverrides[key.type.name]
-        val labelKey = key.label.lowercase().trim()
-        val labelOverride = if (labelKey.isNotEmpty()) perKeyOverrides[labelKey] else null
-        val coordKey = "${rowIndex}_${keyIndex}"
-        val coordOverride = perKeyOverrides[coordKey]
-
-        var merged = base
-        if (typeOverride != null) merged = merged.merge(typeOverride)
-        if (labelOverride != null) merged = merged.merge(labelOverride)
-        if (coordOverride != null) merged = merged.merge(coordOverride)
-
-        return merged
+        val base = baseKeycapStyle(key)
+        val override = resolvePerKeyOverride(rowIndex, keyIndex, key, rowRole, charKeyIndex)
+        return if (override != null) base.merge(override) else base
     }
 
     fun resolvePerKeyOverride(
         rowIndex: Int,
         keyIndex: Int,
-        key: KeyDef
+        key: KeyDef,
+        rowRole: Int = PerKeyRowRole.NONE,
+        charKeyIndex: Int = keyIndex
     ): KeycapStyleSpec? {
         if (perKeyOverrides.isEmpty()) return null
-        val typeOverride = perKeyOverrides[key.type.name]
-        val labelKey = key.label.lowercase().trim()
-        val labelOverride = if (labelKey.isNotEmpty()) perKeyOverrides[labelKey] else null
-        val coordKey = "${rowIndex}_${keyIndex}"
-        val coordOverride = perKeyOverrides[coordKey]
-        if (typeOverride == null && labelOverride == null && coordOverride == null) return null
-        var merged = KeycapStyleSpec()
-        if (typeOverride != null) merged = merged.merge(typeOverride)
-        if (labelOverride != null) merged = merged.merge(labelOverride)
-        if (coordOverride != null) merged = merged.merge(coordOverride)
-        return merged
+        return perKeyIndex().resolve(
+            rowIndex = rowIndex,
+            keyIndex = keyIndex,
+            key = key,
+            rowRole = rowRole,
+            charKeyIndex = charKeyIndex,
+            merge = { acc, next -> acc.merge(next) }
+        )
     }
 
     fun toKeyboardColorScheme(): KeyboardColorScheme {

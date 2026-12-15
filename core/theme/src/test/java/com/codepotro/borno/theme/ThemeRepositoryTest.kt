@@ -1289,5 +1289,172 @@ class ThemeRepositoryTest {
         val resolvedContrast = ThemeColorUtils.contrastRatio(resolvedActionFg, dynamicDarkScheme.actionKeyBackground)
         assertTrue("Resolved action key contrast must be >= 4.0", resolvedContrast >= 4.0f)
     }
+
+    @Test
+    fun testPerKeyNumberRowSkinsAnyUnicodeDigitScriptAndRepeatsExtraKeys() {
+        val colors = listOf(
+            "#FF0001", "#FF0002", "#FF0003", "#FF0004", "#FF0005",
+            "#FF0006", "#FF0007", "#FF0008", "#FF0009", "#FF0000"
+        )
+        val enLabels = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        val bnLabels = listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০")
+        val arLabels = listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")
+        val hiLabels = listOf("१", "२", "३", "४", "५", "६", "७", "८", "९", "०")
+
+        val spec = KeyboardThemeSpec(
+            id = "num_row_pattern",
+            name = "Num Row Pattern",
+            background = ThemeBackgroundSpec(solidColor = "#101010"),
+            characterKey = KeycapStyleSpec(background = "#222222", foreground = "#FFFFFF"),
+            perKeyOverrides = enLabels.indices.associate { idx ->
+                enLabels[idx] to KeycapStyleSpec(background = colors[idx])
+            }
+        )
+
+        for (i in bnLabels.indices) {
+            for (scriptLabels in listOf(bnLabels, arLabels, hiLabels)) {
+                val digitKey = com.codepotro.borno.common.model.KeyDef(label = scriptLabels[i])
+                val resolved = spec.resolveKeycapStyle(
+                    rowIndex = 0,
+                    keyIndex = i,
+                    key = digitKey,
+                    rowRole = PerKeyRowRole.NUMBER_ROW,
+                    charKeyIndex = i
+                )
+                assertEquals("Digit '${scriptLabels[i]}' at index $i should inherit EN digit color", colors[i], resolved.background)
+            }
+        }
+
+        val extra10 = spec.resolveKeycapStyle(
+            rowIndex = 0,
+            keyIndex = 10,
+            key = com.codepotro.borno.common.model.KeyDef(label = "৳"),
+            rowRole = PerKeyRowRole.NUMBER_ROW,
+            charKeyIndex = 10
+        )
+        val extra11 = spec.resolveKeycapStyle(
+            rowIndex = 0,
+            keyIndex = 11,
+            key = com.codepotro.borno.common.model.KeyDef(label = "₹"),
+            rowRole = PerKeyRowRole.NUMBER_ROW,
+            charKeyIndex = 11
+        )
+        assertEquals(colors[0], extra10.background)
+        assertEquals(colors[1], extra11.background)
+    }
+
+    @Test
+    fun testPerKeyAlphaRowDynamicLayoutMatchingRepeatSparseIsolationAndPrecedence() {
+        val sampleEnLayout = com.codepotro.borno.common.model.KeyboardLayoutDef(
+            id = "test_en_qwerty",
+            name = "English",
+            language = "en",
+            rows = listOf(
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").map { com.codepotro.borno.common.model.KeyDef(it) }
+                ),
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").map { com.codepotro.borno.common.model.KeyDef(it) }
+                ),
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf(com.codepotro.borno.common.model.KeyDef(type = com.codepotro.borno.common.model.KeyType.SHIFT)) +
+                        listOf("z", "x", "c", "v", "b", "n", "m").map { com.codepotro.borno.common.model.KeyDef(it) } +
+                        listOf(com.codepotro.borno.common.model.KeyDef(type = com.codepotro.borno.common.model.KeyType.DELETE))
+                ),
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf(com.codepotro.borno.common.model.KeyDef(type = com.codepotro.borno.common.model.KeyType.SPACE))
+                )
+            )
+        )
+        val downloadedRuLayout = com.codepotro.borno.common.model.KeyboardLayoutDef(
+            id = "test_ru_downloaded",
+            name = "Russian",
+            language = "ru",
+            rows = listOf(
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf("й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х").map { com.codepotro.borno.common.model.KeyDef(it) }
+                ),
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf("ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э").map { com.codepotro.borno.common.model.KeyDef(it) }
+                ),
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf(com.codepotro.borno.common.model.KeyDef(type = com.codepotro.borno.common.model.KeyType.SHIFT)) +
+                        listOf("я", "ч", "с", "м", "и", "т", "ь", "б", "ю").map { com.codepotro.borno.common.model.KeyDef(it) } +
+                        listOf(com.codepotro.borno.common.model.KeyDef(type = com.codepotro.borno.common.model.KeyType.DELETE))
+                ),
+                com.codepotro.borno.common.model.KeyRow(
+                    listOf(com.codepotro.borno.common.model.KeyDef(type = com.codepotro.borno.common.model.KeyType.SPACE))
+                )
+            )
+        )
+        PerKeyReferenceLayouts.registerProvider { listOf(sampleEnLayout, downloadedRuLayout) }
+
+        val row1Labels = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+        val row1Colors = listOf(
+            "#AA0001", "#AA0002", "#AA0003", "#AA0004", "#AA0005",
+            "#AA0006", "#AA0007", "#AA0008", "#AA0009"
+        )
+        val overrides = mutableMapOf<String, KeycapStyleSpec>()
+        row1Labels.forEachIndexed { i, lbl -> overrides[lbl] = KeycapStyleSpec(background = row1Colors[i]) }
+        overrides["q"] = KeycapStyleSpec(background = "#CC1111")
+        overrides["z"] = KeycapStyleSpec(background = "#DD2222")
+        overrides["SHIFT"] = KeycapStyleSpec(background = "#555555")
+        overrides["ক"] = KeycapStyleSpec(background = "#999999")
+        overrides["4_2"] = KeycapStyleSpec(background = "#777777")
+
+        val spec = KeyboardThemeSpec(
+            id = "alpha_pattern",
+            name = "Alpha Pattern",
+            background = ThemeBackgroundSpec(solidColor = "#101010"),
+            characterKey = KeycapStyleSpec(background = "#222222", foreground = "#FFFFFF"),
+            functionalKey = KeycapStyleSpec(background = "#333333", foreground = "#FFFFFF"),
+            perKeyOverrides = overrides
+        )
+
+        assertEquals(row1Colors[0], spec.resolveKeycapStyle(1, 9, com.codepotro.borno.common.model.KeyDef("খ"), rowRole = 1, charKeyIndex = 9).background)
+        assertEquals(row1Colors[1], spec.resolveKeycapStyle(1, 10, com.codepotro.borno.common.model.KeyDef("গ"), rowRole = 1, charKeyIndex = 10).background)
+
+        assertEquals("#999999", spec.resolveKeycapStyle(1, 0, com.codepotro.borno.common.model.KeyDef("ক"), rowRole = 1, charKeyIndex = 0).background)
+
+        assertEquals("#CC1111", spec.resolveKeycapStyle(0, 0, com.codepotro.borno.common.model.KeyDef("ঙ"), rowRole = 0, charKeyIndex = 0).background)
+        assertEquals("#222222", spec.resolveKeycapStyle(0, 1, com.codepotro.borno.common.model.KeyDef("য"), rowRole = 0, charKeyIndex = 1).background)
+
+        val shiftKey = com.codepotro.borno.common.model.KeyDef(type = com.codepotro.borno.common.model.KeyType.SHIFT)
+        assertEquals("#555555", spec.resolveKeycapStyle(2, 0, shiftKey, rowRole = 2, charKeyIndex = -1).background)
+
+        assertEquals("#222222", spec.resolveKeycapStyle(3, 0, com.codepotro.borno.common.model.KeyDef("চ"), rowRole = 3, charKeyIndex = 0).background)
+        assertEquals("#222222", spec.resolveKeycapStyle(4, 5, com.codepotro.borno.common.model.KeyDef("ট"), rowRole = 4, charKeyIndex = 5).background)
+
+        val ruSpec = KeyboardThemeSpec(
+            id = "ru_authored",
+            name = "RU Authored",
+            background = ThemeBackgroundSpec(solidColor = "#101010"),
+            characterKey = KeycapStyleSpec(background = "#222222"),
+            perKeyOverrides = mapOf(
+                "й" to KeycapStyleSpec(background = "#123456"),
+                "ц" to KeycapStyleSpec(background = "#654321")
+            )
+        )
+        assertEquals("#123456", ruSpec.resolveKeycapStyle(0, 0, com.codepotro.borno.common.model.KeyDef("ঙ"), rowRole = 0, charKeyIndex = 0).background)
+        assertEquals("#654321", ruSpec.resolveKeycapStyle(0, 1, com.codepotro.borno.common.model.KeyDef("য"), rowRole = 0, charKeyIndex = 1).background)
+    }
+
+    @Test
+    fun testCoordinateRowPatternRepeatsForExtraKeys() {
+        val spec = KeyboardThemeSpec(
+            id = "coord_pattern",
+            name = "Coord Pattern",
+            background = ThemeBackgroundSpec(solidColor = "#101010"),
+            characterKey = KeycapStyleSpec(background = "#222222"),
+            perKeyOverrides = mapOf(
+                "0_0" to KeycapStyleSpec(background = "#110000"),
+                "0_1" to KeycapStyleSpec(background = "#001100"),
+                "0_2" to KeycapStyleSpec(background = "#000011")
+            )
+        )
+        assertEquals("#110000", spec.resolveKeycapStyle(0, 3, com.codepotro.borno.common.model.KeyDef("ঙ")).background)
+        assertEquals("#001100", spec.resolveKeycapStyle(0, 4, com.codepotro.borno.common.model.KeyDef("য")).background)
+        assertEquals("#000011", spec.resolveKeycapStyle(0, 5, com.codepotro.borno.common.model.KeyDef("ড")).background)
+    }
 }
 

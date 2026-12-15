@@ -461,6 +461,8 @@ class KiebordService : InputMethodService() {
         super.onCreate()
         preferencesRepo = KiebordPreferencesRepository.getInstance(this)
         layoutRepo = LayoutRepository.getInstance(this)
+        layoutRepo.onLayoutsChanged = { com.codepotro.borno.theme.PerKeyReferenceLayouts.notifyChanged() }
+        com.codepotro.borno.theme.PerKeyReferenceLayouts.registerProvider { layoutRepo.getAllLoadedLayouts() }
         languagePackRepo = LanguagePackRepository.getInstance(this)
         clipboardManager = SandboxedClipboardManager.getInstance(this)
         try {

@@ -68,6 +68,7 @@ import com.codepotro.borno.common.model.KeyType
 import com.codepotro.borno.common.model.ShiftState
 import com.codepotro.borno.theme.KeyboardColorScheme
 import com.codepotro.borno.theme.KiebordTheme
+import com.codepotro.borno.theme.PerKeyRowRole
 import com.codepotro.borno.theme.effectiveMoreKeysBackground
 import com.codepotro.borno.data.prefs.KiebordPreferences
 import kotlinx.coroutines.coroutineScope
@@ -97,6 +98,8 @@ fun KeycapView(
     modifier: Modifier = Modifier,
     rowIndex: Int = 0,
     keyIndex: Int = 0,
+    rowRole: Int = PerKeyRowRole.NONE,
+    charKeyIndex: Int = keyIndex,
     isBottomRow: Boolean = false,
     isSlidingSymbolMode: Boolean = false,
     isSlidingShiftMode: Boolean = false,
@@ -156,7 +159,7 @@ fun KeycapView(
     var keyCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     // Fully resolved keycap styling from rich themebase or flat color scheme
-    val keyVisual = remember(colorScheme, rowIndex, keyIndex, key, isPressed, showKeyBorders, showKeyShadows, scaleFactor) {
+    val keyVisual = remember(colorScheme, rowIndex, keyIndex, rowRole, charKeyIndex, key, isPressed, showKeyBorders, showKeyShadows, scaleFactor) {
         colorScheme.resolveKeycapVisual(
             rowIndex = rowIndex,
             keyIndex = keyIndex,
@@ -164,7 +167,9 @@ fun KeycapView(
             isPressed = isPressed,
             showKeyBorders = showKeyBorders,
             showKeyShadows = showKeyShadows,
-            scaleFactor = scaleFactor
+            scaleFactor = scaleFactor,
+            rowRole = rowRole,
+            charKeyIndex = charKeyIndex
         )
     }
 

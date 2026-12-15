@@ -69,12 +69,15 @@ data class KeyboardColorScheme(
         showKeyBorders: Boolean = true,
         showKeyShadows: Boolean = true,
         size: Size = Size.Zero,
-        scaleFactor: Float = 1.0f
+        scaleFactor: Float = 1.0f,
+        rowRole: Int = PerKeyRowRole.NONE,
+        charKeyIndex: Int = keyIndex
     ): ResolvedKeyVisual {
         val spec = themeSpec
         if (spec != null) {
-            val style = spec.resolveKeycapStyle(rowIndex, keyIndex, key)
-            val explicitOverride = spec.resolvePerKeyOverride(rowIndex, keyIndex, key)
+            val baseStyle = spec.baseKeycapStyle(key)
+            val explicitOverride = spec.resolvePerKeyOverride(rowIndex, keyIndex, key, rowRole, charKeyIndex)
+            val style = if (explicitOverride != null) baseStyle.merge(explicitOverride) else baseStyle
             val bgHex = if (isPressed) (style.pressedBackground ?: style.background) else style.background
             val fgHex = if (isPressed) (style.pressedForeground ?: style.foreground) else style.foreground
 
