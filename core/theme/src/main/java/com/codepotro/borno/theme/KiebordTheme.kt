@@ -1,4 +1,4 @@
-﻿package com.codepotro.borno.theme
+package com.codepotro.borno.theme
 
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -64,7 +64,7 @@ fun KiebordTheme(
     fontFamily: FontFamily? = null,
     content: @Composable () -> Unit
 ) {
-    val resolvedFontFamily = fontFamily ?: colorScheme.effectiveFontFamily ?: KeyboardFontFamily
+    val resolvedFontFamily = fontFamily ?: KeyboardFontFamily
     CompositionLocalProvider(
         LocalKeyboardColorScheme provides colorScheme,
         LocalKeyboardFontFamily provides resolvedFontFamily,

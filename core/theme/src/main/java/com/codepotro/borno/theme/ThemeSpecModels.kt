@@ -219,18 +219,8 @@ data class ShadowSpec(
 )
 
 /**
- * Key skin specification for 9-patch or PNG drawable skins.
- */
-@Serializable
-data class KeySkinSpec(
-    val normalSkin: String, // Resource name or asset path
-    val pressedSkin: String? = null,
-    val isNinePatch: Boolean = false
-)
-
-/**
  * Full keycap style specification supporting colors, gradients, stroke, shadow,
- * corner radius, semi-transparent alpha, 9-patch skin, and pressed states.
+ * corner radius, semi-transparent alpha, and pressed states.
  */
 @Serializable
 data class KeycapStyleSpec(
@@ -242,7 +232,6 @@ data class KeycapStyleSpec(
     val cornerRadiusDp: Float? = null,
     val isPill: Boolean? = null,
     val alpha: Float = 1.0f,
-    val skin: KeySkinSpec? = null,
     val pressedBackground: String? = null,
     val pressedForeground: String? = null,
     val flatForeground: String? = null
@@ -258,7 +247,6 @@ data class KeycapStyleSpec(
             cornerRadiusDp = override.cornerRadiusDp ?: this.cornerRadiusDp,
             isPill = override.isPill ?: this.isPill,
             alpha = if (override.alpha != 1.0f) override.alpha else this.alpha,
-            skin = override.skin ?: this.skin,
             pressedBackground = override.pressedBackground ?: this.pressedBackground,
             pressedForeground = override.pressedForeground ?: this.pressedForeground,
             flatForeground = override.flatForeground ?: this.flatForeground
@@ -286,7 +274,7 @@ data class ThemeIconsSpec(
 
 /**
  * Master keyboard theme definition supporting gradients, image backgrounds,
- * custom strokes, shadows, 9-patch skins, custom icons, and per-key overrides.
+ * custom strokes, shadows, custom icons, and per-key overrides.
  *
  * This represents Version 2 of the unified `.bornotheme` format (`schemaVersion = 2`),
  * retaining all rich native Kiebord styling capabilities.
@@ -312,7 +300,6 @@ data class KeyboardThemeSpec(
     val guidelineColor: String = accentColor,
     val flatKeyLabelColor: String? = null,
     val activeOptionHighlightColor: String? = null,
-    val fontPath: String? = null,
     val icons: ThemeIconsSpec = ThemeIconsSpec(),
     val perKeyOverrides: Map<String, KeycapStyleSpec> = emptyMap(),
     val backgroundImageBase64: String? = null
@@ -427,7 +414,6 @@ data class KeyboardThemeSpec(
             keyPressedForeground = characterKey.pressedForeground?.let { ThemeColorUtils.parseHexColor(it) } ?: Color.Unspecified,
             flatKeyForeground = flatKeyLabelColor?.let { ThemeColorUtils.parseHexColor(it) } ?: Color.Unspecified,
             activeOptionHighlightColor = activeOptionHighlightColor?.let { ThemeColorUtils.parseHexColor(it) } ?: Color.Unspecified,
-            fontPath = fontPath,
             themeSpec = this
         )
     }
@@ -466,7 +452,6 @@ data class ResolvedKeyVisual(
     val shadowElevationDp: Dp,
     val cornerRadiusDp: Dp?,
     val isPill: Boolean,
-    val skin: KeySkinSpec?,
     val alpha: Float
 )
 

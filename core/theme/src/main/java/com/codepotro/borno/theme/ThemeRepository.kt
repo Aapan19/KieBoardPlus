@@ -679,7 +679,7 @@ class ThemeRepository private constructor(private val context: Context) {
 
     /**
      * Exports a theme into `<cacheDir>/shared_themes/<name>.bornotheme` ready to be shared via FileProvider.
-     * Uses a ZIP `.bornotheme` archive if the theme bundles local assets (wallpaper, font, icons),
+     * Uses a ZIP `.bornotheme` archive if the theme bundles local assets (wallpaper, icons),
      * or a clean single-file JSON `.bornotheme` if it is a pure color/gradient theme.
      */
     fun exportThemeFileForSharing(id: String): Result<File> {
@@ -699,7 +699,6 @@ class ThemeRepository private constructor(private val context: Context) {
 
             val hasLocalAssets = listOfNotNull(
                 richSpec.background.image?.imagePath,
-                richSpec.fontPath,
                 richSpec.icons.shift,
                 richSpec.icons.shiftOneShot,
                 richSpec.icons.capsLock,

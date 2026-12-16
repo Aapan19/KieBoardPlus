@@ -28,7 +28,6 @@ data class KeyboardColorScheme(
     val keyPressedForeground: Color = Color.Unspecified,
     val flatKeyForeground: Color = Color.Unspecified,
     val activeOptionHighlightColor: Color = Color.Unspecified,
-    val fontPath: String? = null,
     val themeSpec: KeyboardThemeSpec? = null,
     val modifierKeyForeground: Color = Color.Unspecified,
     val modifierKeyBackground: Color = Color.Unspecified,
@@ -48,19 +47,6 @@ data class KeyboardColorScheme(
             return if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
         }
 
-    val effectiveFontFamily: androidx.compose.ui.text.font.FontFamily?
-        get() {
-            val path = fontPath ?: themeSpec?.fontPath ?: return null
-            return try {
-                val file = java.io.File(path)
-                if (file.exists() && file.isFile && file.canRead()) {
-                    val typeface = android.graphics.Typeface.createFromFile(file)
-                    if (typeface != null) androidx.compose.ui.text.font.FontFamily(typeface) else null
-                } else null
-            } catch (_: Throwable) {
-                null
-            }
-        }
     fun resolveKeycapVisual(
         rowIndex: Int = 0,
         keyIndex: Int = 0,
@@ -200,7 +186,6 @@ data class KeyboardColorScheme(
                 shadowElevationDp = shadowElevation,
                 cornerRadiusDp = cornerRadius,
                 isPill = isPill,
-                skin = style.skin,
                 alpha = style.alpha
             )
         }
@@ -262,7 +247,6 @@ data class KeyboardColorScheme(
             shadowElevationDp = shadowElevation,
             cornerRadiusDp = null,
             isPill = isPillShape,
-            skin = null,
             alpha = 1.0f
         )
     }

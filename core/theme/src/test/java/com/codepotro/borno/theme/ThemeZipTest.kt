@@ -1,4 +1,4 @@
-﻿package com.codepotro.borno.theme
+package com.codepotro.borno.theme
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -70,9 +70,6 @@ class ThemeZipTest {
             val bgFile = File(tempWorkDir, "wallpaper.png").apply {
                 writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
             }
-            val fontFile = File(tempWorkDir, "custom.ttf").apply {
-                writeBytes(byteArrayOf(0x00, 0x01, 0x00, 0x00, 0x00))
-            }
             val iconsDir = File(tempWorkDir, "icons").apply { mkdirs() }
             val shiftIconFile = File(iconsDir, "shift.png").apply {
                 writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))
@@ -96,7 +93,6 @@ class ThemeZipTest {
                         blurRadiusDp = 12f
                     )
                 ),
-                fontPath = fontFile.absolutePath,
                 icons = ThemeIconsSpec(
                     shift = shiftIconFile.absolutePath,
                     backspace = backspaceIconFile.absolutePath,
@@ -118,7 +114,6 @@ class ThemeZipTest {
             val extractedFiles = ThemeZipUtils.extractZipSafe(zipFile.readBytes(), tempExtractDir)
             assertTrue(extractedFiles.any { it.name == "theme.json" })
             assertTrue(extractedFiles.any { it.name.startsWith("background") })
-            assertTrue(extractedFiles.any { it.name.startsWith("font") })
             assertTrue(extractedFiles.any { it.name == "shift.png" })
 
             // 4. Discover and normalize
@@ -134,10 +129,6 @@ class ThemeZipTest {
             assertTrue(File(normalizedSpec.background.image!!.imagePath!!).isAbsolute)
             assertTrue(File(normalizedSpec.background.image!!.imagePath!!).exists())
 
-            assertNotNull(normalizedSpec.fontPath)
-            assertTrue(File(normalizedSpec.fontPath!!).isAbsolute)
-            assertTrue(File(normalizedSpec.fontPath!!).exists())
-
             assertNotNull(normalizedSpec.icons.shift)
             assertTrue(File(normalizedSpec.icons.shift!!).isAbsolute)
             assertTrue(File(normalizedSpec.icons.shift!!).exists())
@@ -150,7 +141,6 @@ class ThemeZipTest {
 
             // 5. Test conversion to KeyboardColorScheme
             val scheme = normalizedSpec.toKeyboardColorScheme()
-            assertEquals(normalizedSpec.fontPath, scheme.fontPath)
             assertEquals("#00FFFF", normalizedSpec.activeOptionHighlightColor)
             assertEquals(0x00 / 255f, scheme.effectiveActiveOptionHighlight.red, 0.01f)
             assertEquals(1.0f, scheme.effectiveActiveOptionHighlight.green, 0.01f)
@@ -176,7 +166,7 @@ class ThemeZipTest {
     fun testAutoDiscoveryWithoutExplicitDeclaration() {
         val tempDir = Files.createTempDirectory("theme_auto_discover").toFile()
         try {
-            // Write a minimal theme.json without fontPath, background, or icons declared
+            // Write a minimal theme.json without background or icons declared
             val minimalJson = """
                 {
                   "schemaVersion": 2,
@@ -191,15 +181,48 @@ class ThemeZipTest {
 
             // Put companion assets directly in the directory
             val bgFile = File(tempDir, "background.jpg").apply { writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())) }
-            val fontFile = File(tempDir, "font.otf").apply { writeBytes(byteArrayOf(0x4F, 0x54, 0x54, 0x4F)) }
             val iconsDir = File(tempDir, "icons").apply { mkdirs() }
             val deleteIcon = File(iconsDir, "backspace.png").apply { writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)) }
 
             val spec = ThemeZipUtils.discoverAndNormalizeThemePackage(tempDir, json)
             assertEquals("auto_detect_theme", spec.id)
             assertEquals(bgFile.absolutePath, spec.background.image?.imagePath)
-            assertEquals(fontFile.absolutePath, spec.fontPath)
             assertEquals(deleteIcon.absolutePath, spec.icons.backspace)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testLegacyFontAndSkinFieldsIgnoredGracefully() {
+        val tempDir = Files.createTempDirectory("theme_legacy_fields").toFile()
+        try {
+            val legacyJson = """
+                {
+                  "schemaVersion": 2,
+                  "id": "legacy_compat_theme",
+                  "name": "Legacy Compat Theme",
+                  "background": {
+                    "solidColor": "#121212"
+                  },
+                  "characterKey": {
+                    "background": "#1E1E1E",
+                    "foreground": "#FFFFFF",
+                    "skin": {
+                      "normalSkin": "key_normal.9.png",
+                      "pressedSkin": "key_pressed.9.png",
+                      "isNinePatch": true
+                    }
+                  },
+                  "fontPath": "fonts/custom.ttf"
+                }
+            """.trimIndent()
+            File(tempDir, "theme.json").writeText(legacyJson)
+
+            val spec = ThemeZipUtils.discoverAndNormalizeThemePackage(tempDir, json)
+            assertEquals("legacy_compat_theme", spec.id)
+            assertEquals("#1E1E1E", spec.characterKey.background)
+            assertEquals("#FFFFFF", spec.characterKey.foreground)
         } finally {
             tempDir.deleteRecursively()
         }

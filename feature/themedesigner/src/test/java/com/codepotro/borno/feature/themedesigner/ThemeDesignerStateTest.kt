@@ -24,7 +24,6 @@ class ThemeDesignerStateTest {
                 strokeWidthDp = 1.5f,
                 shadowEnabled = true,
                 shadowElevationDp = 3.0f,
-                fontPath = "fonts/custom_font.ttf",
                 icons = ThemeIconsSpec(shift = "icons/shift.png", action = "icons/enter.png")
             )
 
@@ -45,7 +44,6 @@ class ThemeDesignerStateTest {
         assertEquals(1.5f, restored.strokeWidthDp, 0.01f)
         assertEquals(true, restored.shadowEnabled)
         assertEquals(3.0f, restored.shadowElevationDp, 0.01f)
-        assertEquals("fonts/custom_font.ttf", restored.fontPath)
         assertEquals("icons/shift.png", restored.icons.shift)
         assertEquals("icons/enter.png", restored.icons.action)
     }
