@@ -122,6 +122,22 @@ object BornoLexicon {
                     }
                 }
             }
+            // Expanded user-supplied vocabulary is loaded before generic phonetic variants
+            // so curated Bengali words remain the primary candidate when spellings overlap.
+            for (name in listOf(
+                "dictionaries/borno_user_00.tsv",
+                "dictionaries/borno_user_01.tsv",
+                "dictionaries/borno_user_02.tsv",
+                "dictionaries/borno_extra_common.tsv"
+            )) {
+                context.assets.open(name).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    lines.forEach { line ->
+                        parseMappingLine(line)?.let { (raw, word) ->
+                            loadedIndex.addBanglishMapping(raw, word)
+                        }
+                    }
+                }
+            }
             for (part in 0 until VARIANT_PART_COUNT) {
                 val assetName = "dictionaries/borno_variants_${part.toString().padStart(2, '0')}.tsv"
                 context.assets.open(assetName).bufferedReader(Charsets.UTF_8).useLines { lines ->
