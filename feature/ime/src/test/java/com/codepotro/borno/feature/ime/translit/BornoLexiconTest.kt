@@ -85,6 +85,44 @@ class BornoLexiconTest {
     }
 
     @Test
+    fun expandedUserVocabularyAndCommonWordsResolveToBangla() {
+        val index = BornoLexiconIndex()
+        index.addBanglishMapping("mohakorsho", "মহাকর্ষ")
+        index.addBanglishMapping("khetrofol", "ক্ষেত্রফল")
+        index.addBanglishMapping("toronggo", "তরঙ্গ")
+        index.addBanglishMapping("protifolon", "প্রতিফলন")
+        index.addBanglishMapping("bashpivobon", "বাষ্পীভবন")
+        index.addBanglishMapping("ghonivobon", "ঘনীভবন")
+        index.addBanglishMapping("sfutonangko", "স্ফুটনাঙ্ক")
+        index.addBanglishMapping("manobadhikar", "মানবাধিকার")
+        index.addBanglishMapping("totthoprojukti", "তথ্যপ্রযুক্তি")
+        index.addBanglishMapping("khutinati", "খুঁটিনাটি")
+        index.addBanglishMapping("prosonggo", "প্রসঙ্গ")
+        index.addBanglishMapping("onushonggo", "অনুষঙ্গ")
+        index.addBanglishMapping("ami", "আমি")
+        index.addBanglishMapping("khabar", "খাবার")
+        index.addBanglishMapping("mobile", "মোবাইল")
+        index.addBanglishMapping("proshno", "প্রশ্ন")
+
+        assertEquals("মহাকর্ষ", index.primary("mohakorsho"))
+        assertEquals("ক্ষেত্রফল", index.primary("khetrofol"))
+        assertEquals("তরঙ্গ", index.primary("toronggo"))
+        assertEquals("প্রতিফলন", index.primary("protifolon"))
+        assertEquals("বাষ্পীভবন", index.primary("bashpivobon"))
+        assertEquals("ঘনীভবন", index.primary("ghonivobon"))
+        assertEquals("স্ফুটনাঙ্ক", index.primary("sfutonangko"))
+        assertEquals("মানবাধিকার", index.primary("manobadhikar"))
+        assertEquals("তথ্যপ্রযুক্তি", index.primary("totthoprojukti"))
+        assertEquals("খুঁটিনাটি", index.primary("khutinati"))
+        assertEquals("প্রসঙ্গ", index.primary("prosonggo"))
+        assertEquals("অনুষঙ্গ", index.primary("onushonggo"))
+        assertEquals("আমি", index.primary("ami"))
+        assertEquals("খাবার", index.primary("khabar"))
+        assertEquals("মোবাইল", index.primary("mobile"))
+        assertEquals("প্রশ্ন", index.primary("proshno"))
+    }
+
+    @Test
     fun tukitakiAndItsCommonVariantResolveToBangla() {
         val index = BornoLexiconIndex()
         index.addBanglishMapping("tukitaki", "টুকিটাকি")
