@@ -440,6 +440,114 @@ val KeyboardColorScheme.effectiveToolbarForeground: Color
         }
     }
 
+val KeyboardColorScheme.effectivePanelForeground: Color
+    get() {
+        val isDarkTheme = themeSpec?.isDark ?: ThemeColorUtils.isColorDark(containerBackground)
+        val hasDarkContainerWithLightKeys = isDarkTheme &&
+            keyBackground != Color.Unspecified &&
+            !ThemeColorUtils.isColorDark(keyBackground)
+        val preferredFg = if (hasDarkContainerWithLightKeys) {
+            effectiveToolbarForeground
+        } else {
+            keyForeground
+        }
+        return ThemeColorUtils.ensureContrast(
+            foreground = preferredFg,
+            background = containerBackground,
+            minContrast = 3.5f
+        )
+    }
+
+val KeyboardColorScheme.effectiveToolbarChipBackground: Color
+    get() {
+        val isDarkTheme = themeSpec?.isDark ?: ThemeColorUtils.isColorDark(containerBackground)
+        val hasDarkFunctionalKey = actionKeyBackground != Color.Unspecified &&
+            actionKeyBackground.alpha >= 0.85f &&
+            ThemeColorUtils.isColorDark(actionKeyBackground)
+
+        if (isDarkTheme) {
+            if (keyBackground != Color.Unspecified &&
+                (keyBackground.alpha < 0.85f || ThemeColorUtils.isColorDark(keyBackground))
+            ) {
+                return keyBackground
+            }
+            if (hasDarkFunctionalKey) {
+                return actionKeyBackground
+            }
+            if (moreKeysBackground != Color.Unspecified &&
+                moreKeysBackground.alpha >= 0.85f &&
+                ThemeColorUtils.isColorDark(moreKeysBackground) &&
+                moreKeysBackground != containerBackground
+            ) {
+                return moreKeysBackground
+            }
+            val rawToolbar = effectiveToolbarBackground
+            val darkBase = when {
+                rawToolbar != Color.Unspecified && rawToolbar.alpha >= 0.85f && ThemeColorUtils.isColorDark(rawToolbar) -> rawToolbar
+                containerBackground != Color.Unspecified && containerBackground.alpha >= 0.85f && ThemeColorUtils.isColorDark(containerBackground) -> containerBackground
+                else -> Color(0xFF1F222A)
+            }
+            val liftFraction = 0.14f
+            return Color(
+                red = darkBase.red + (1f - darkBase.red) * liftFraction,
+                green = darkBase.green + (1f - darkBase.green) * liftFraction,
+                blue = darkBase.blue + (1f - darkBase.blue) * liftFraction,
+                alpha = 1f
+            )
+        }
+
+        if (hasDarkFunctionalKey &&
+            keyBackground != Color.Unspecified &&
+            ThemeColorUtils.calculateLuminance(keyBackground) > 0.72f
+        ) {
+            return actionKeyBackground
+        }
+        return keyBackground
+    }
+
+val KeyboardColorScheme.effectiveToolbarChipForeground: Color
+    get() {
+        val chipBg = effectiveToolbarChipBackground
+        val contrastBg = if (chipBg == Color.Unspecified || chipBg.alpha < 0.85f) {
+            val compositeBase = if (containerBackground != Color.Unspecified && containerBackground.alpha >= 0.85f) {
+                containerBackground
+            } else {
+                effectiveToolbarBackground
+            }
+            if (chipBg != Color.Unspecified && compositeBase != Color.Unspecified) {
+                val a = chipBg.alpha.coerceIn(0f, 1f)
+                Color(
+                    red = chipBg.red * a + compositeBase.red * (1f - a),
+                    green = chipBg.green * a + compositeBase.green * (1f - a),
+                    blue = chipBg.blue * a + compositeBase.blue * (1f - a),
+                    alpha = 1f
+                )
+            } else {
+                compositeBase
+            }
+        } else {
+            chipBg
+        }
+
+        val preferredFg = when {
+            chipBg == actionKeyBackground && actionKeyBackground != keyBackground -> {
+                val funcFgHex = themeSpec?.functionalKey?.foreground
+                if (!funcFgHex.isNullOrBlank()) {
+                    ThemeColorUtils.parseHexColor(funcFgHex, effectiveToolbarForeground)
+                } else {
+                    effectiveToolbarForeground
+                }
+            }
+            chipBg != keyBackground -> effectiveToolbarForeground
+            else -> keyForeground
+        }
+        return ThemeColorUtils.ensureContrast(
+            foreground = preferredFg,
+            background = contrastBg,
+            minContrast = 4.5f
+        )
+    }
+
 val KeyboardColorScheme.effectiveMoreKeysBackground: Color
     get() {
         val hasImageBackdrop = themeSpec?.background?.image != null

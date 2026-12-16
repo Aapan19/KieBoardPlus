@@ -1527,4 +1527,47 @@ class PredefinedLayoutsTest {
             assertEquals(key.commitText ?: key.label, key.textToCommit(com.codepotro.borno.common.model.ShiftState.UNSHIFTED))
         }
     }
+
+    @Test
+    fun testEnQwertyTopRowSymbolHintsWithNumberRowEnabled() {
+        val qwerty = PredefinedLayouts.EnglishQwerty
+        val expectedDigits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        val expectedSymbols = listOf("%", "\\", "|", "=", "[", "]", "<", ">", "{", "}")
+
+        val rowsWithoutNumRow = qwerty.resolveCoreRowsForAlpha(showNumberRow = false)
+        assertEquals(expectedDigits, rowsWithoutNumRow[0].keys.map { it.flickUp })
+        assertEquals(listOf("3", "é", "è", "ê", "ë", "ē"), rowsWithoutNumRow[0].keys[2].moreKeys)
+
+        val rowsWithNumRow = qwerty.resolveCoreRowsForAlpha(showNumberRow = true)
+        assertEquals(4, rowsWithNumRow.size)
+        for (state in listOf(
+            com.codepotro.borno.common.model.ShiftState.UNSHIFTED,
+            com.codepotro.borno.common.model.ShiftState.ONE_SHOT
+        )) {
+            assertEquals(expectedSymbols, rowsWithNumRow[0].keys.map { it.flickUp(state) })
+            assertEquals(expectedSymbols, rowsWithNumRow[0].keys.map { it.moreKeys(state).first() })
+        }
+        assertEquals(listOf("|", "é", "è", "ê", "ë", "ē"), rowsWithNumRow[0].keys[2].moreKeys)
+        assertEquals(listOf("<", "ú", "ù", "û", "ü", "ū"), rowsWithNumRow[0].keys[6].moreKeys)
+        assertEquals(listOf(">", "í", "ì", "î", "ï", "ī"), rowsWithNumRow[0].keys[7].moreKeys)
+        assertEquals(listOf("{", "ó", "ò", "ô", "ö", "œ", "ø", "ō", "õ"), rowsWithNumRow[0].keys[8].moreKeys)
+
+        assertEquals(qwerty.rows[1], rowsWithNumRow[1])
+        assertEquals(qwerty.rows[2], rowsWithNumRow[2])
+        assertEquals(qwerty.rows[3], rowsWithNumRow[3])
+
+        for (other in listOf(
+            PredefinedLayouts.BengaliBorno,
+            PredefinedLayouts.BengaliAvro,
+            PredefinedLayouts.BengaliNational,
+            PredefinedLayouts.BengaliProbhat,
+            PredefinedLayouts.BengaliBornoEasy
+        )) {
+            assertEquals(
+                "Layout ${other.id} should not be altered by resolveCoreRowsForAlpha",
+                other.rows,
+                other.resolveCoreRowsForAlpha(showNumberRow = true)
+            )
+        }
+    }
 }

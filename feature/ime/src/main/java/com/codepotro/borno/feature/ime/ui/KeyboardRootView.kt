@@ -146,6 +146,8 @@ import com.codepotro.borno.theme.PerKeyReferenceLayouts
 import com.codepotro.borno.theme.PerKeyRowRole
 import com.codepotro.borno.theme.ThemeColorUtils
 import com.codepotro.borno.theme.effectiveToolbarBackground
+import com.codepotro.borno.theme.effectiveToolbarChipBackground
+import com.codepotro.borno.theme.effectiveToolbarChipForeground
 import com.codepotro.borno.theme.effectiveToolbarForeground
 
 sealed class UndoRedoPillState {
@@ -837,7 +839,7 @@ fun KeyboardRootView(
             val firstRow = PredefinedLayouts.getBornoEasyFirstRow(isBornoEasyKarMode, bornoEasyTypedCluster)
             listOf(firstRow) + displayLayout.rows.drop(1)
         } else {
-            displayLayout.rows
+            displayLayout.resolveCoreRowsForAlpha(showNumberRow)
         }
         val allRows = numberRow + extraRowsToRender + coreRowsToRender
         val finalRows = if (!showGlobeKey) {
@@ -1520,11 +1522,13 @@ fun KeyboardRootView(
                             if (quickPasteClip != null) {
                                 val textToPaste = quickPasteClip.text
                                 val ellipsized = if (textToPaste.length > 20) textToPaste.take(20) + "…" else textToPaste
+                                val pillBg = colorScheme.effectiveToolbarChipBackground
+                                val pillFg = colorScheme.effectiveToolbarChipForeground
                                 Row(
                                     modifier = Modifier
                                         .height(pillHeight)
                                         .clip(CircleShape)
-                                        .background(colorScheme.keyBackground)
+                                        .background(pillBg)
                                         .clickable {
                                             onPasteClip(textToPaste)
                                             clipboardManager?.clearQuickPaste()
@@ -1537,12 +1541,12 @@ fun KeyboardRootView(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.Assignment,
                                         contentDescription = "Quick paste",
-                                        tint = colorScheme.keyForeground,
+                                        tint = pillFg,
                                         modifier = Modifier.size(pillIconSize)
                                     )
                                     Text(
                                         text = ellipsized,
-                                        color = colorScheme.keyForeground,
+                                        color = pillFg,
                                         fontSize = pillFontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -1552,11 +1556,13 @@ fun KeyboardRootView(
                             } else if (undoActionPillState != null) {
                                 when (val state = undoActionPillState!!) {
                                     is UndoRedoPillState.CanUndo -> {
+                                        val undoBg = colorScheme.effectiveToolbarChipBackground
+                                        val undoFg = colorScheme.effectiveToolbarChipForeground
                                         Row(
                                             modifier = Modifier
                                                 .height(pillHeight)
                                                 .clip(CircleShape)
-                                                .background(colorScheme.keyBackground)
+                                                .background(undoBg)
                                                 .clickable {
                                                     if (state.isBatchDelete) {
                                                         onPasteClip(state.text)
@@ -1576,12 +1582,12 @@ fun KeyboardRootView(
                                             Icon(
                                                 painter = painterResource(id = R.drawable.ic_undo),
                                                 contentDescription = "Undo",
-                                                tint = colorScheme.keyForeground,
+                                                tint = undoFg,
                                                 modifier = Modifier.size(undoIconSize)
                                             )
                                             Text(
                                                 text = "Undo",
-                                                color = colorScheme.keyForeground,
+                                                color = undoFg,
                                                 fontSize = pillFontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
@@ -1698,7 +1704,7 @@ fun KeyboardRootView(
                         val micBgColor = when {
                             isVoiceActive -> colorScheme.accentColor.copy(alpha = activeAlpha)
                             colorScheme.keyBackground.alpha < 0.85f -> colorScheme.containerBackground
-                            else -> colorScheme.keyBackground
+                            else -> colorScheme.effectiveToolbarChipBackground
                         }
                         Box(
                             modifier = Modifier

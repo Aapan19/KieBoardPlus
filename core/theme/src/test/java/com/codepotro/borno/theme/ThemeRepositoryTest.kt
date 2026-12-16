@@ -1456,5 +1456,87 @@ class ThemeRepositoryTest {
         assertEquals("#001100", spec.resolveKeycapStyle(0, 4, com.codepotro.borno.common.model.KeyDef("য")).background)
         assertEquals("#000011", spec.resolveKeycapStyle(0, 5, com.codepotro.borno.common.model.KeyDef("ড")).background)
     }
+
+    @Test
+    fun testToolbarChipAndPanelColorsForLightKeycapDarkThemes() {
+        // 1. Retro 8-Bit style: dark deck + dark toolbar + white keys + dark moreKeysBackground
+        val retroSpec = KeyboardThemeSpec(
+            id = "retro_8bit_arcade",
+            name = "8-Bit Retro",
+            isDark = true,
+            background = ThemeBackgroundSpec(solidColor = "#FF1A1B24"),
+            characterKey = KeycapStyleSpec(background = "#FFF4F0E4", foreground = "#FF1A1B24"),
+            functionalKey = KeycapStyleSpec(background = "#FFB0B4C2", foreground = "#FF181922"),
+            actionKey = KeycapStyleSpec(background = "#FF2ECC71", foreground = "#FFFFFFFF"),
+            suggestionBackground = ThemeBackgroundSpec(solidColor = "#FF14151D"),
+            suggestionForeground = "#FFF4F0E4",
+            moreKeysBackground = "#FF262836"
+        )
+        val retroScheme = retroSpec.toKeyboardColorScheme()
+        assertEquals(Color(0xFF262836), retroScheme.effectiveToolbarChipBackground)
+        assertEquals(Color(0xFFF4F0E4), retroScheme.effectiveToolbarChipForeground)
+        assertEquals(Color(0xFFF4F0E4), retroScheme.effectivePanelForeground)
+        assertTrue(
+            ThemeColorUtils.contrastRatio(
+                retroScheme.effectiveToolbarChipForeground,
+                retroScheme.effectiveToolbarChipBackground
+            ) >= 4.5f
+        )
+
+        // 2. Pocket Capsule Slate style: dark deck + white keys + dark charcoal functional keys
+        val capsuleSlateSpec = KeyboardThemeSpec(
+            id = "pocket_capsule_moa_gray",
+            name = "Pocket Capsule Slate",
+            isDark = true,
+            background = ThemeBackgroundSpec(solidColor = "#FF23262E"),
+            characterKey = KeycapStyleSpec(background = "#FFF9F7F1", foreground = "#FF2A2F38"),
+            functionalKey = KeycapStyleSpec(background = "#FF464A54", foreground = "#FFF8F5EC"),
+            actionKey = KeycapStyleSpec(background = "#FFC72A37", foreground = "#FFFFFFFF"),
+            suggestionBackground = ThemeBackgroundSpec(solidColor = "#00000000"),
+            suggestionForeground = "#FFF6F4EC",
+            moreKeysBackground = "#FFF9F7F1"
+        )
+        val capsuleSlateScheme = capsuleSlateSpec.toKeyboardColorScheme()
+        assertEquals(Color(0xFF464A54), capsuleSlateScheme.effectiveToolbarChipBackground)
+        assertEquals(Color(0xFFF8F5EC), capsuleSlateScheme.effectiveToolbarChipForeground)
+        assertEquals(Color(0xFFF6F4EC), capsuleSlateScheme.effectivePanelForeground)
+
+        // 3. Pocket Capsule MOA style: light beige deck + white keys + dark charcoal functional keys
+        val capsuleMoaSpec = KeyboardThemeSpec(
+            id = "pocket_capsule_moa_pbt",
+            name = "Pocket Capsule MOA",
+            isDark = false,
+            background = ThemeBackgroundSpec(solidColor = "#FFE9D0B2"),
+            characterKey = KeycapStyleSpec(background = "#FFF9F7F1", foreground = "#FF2A2F38"),
+            functionalKey = KeycapStyleSpec(background = "#FF464A54", foreground = "#FFF8F5EC"),
+            actionKey = KeycapStyleSpec(background = "#FFC72A37", foreground = "#FFFFFFFF"),
+            suggestionBackground = ThemeBackgroundSpec(solidColor = "#00000000"),
+            suggestionForeground = "#FF2A2F38",
+            moreKeysBackground = "#FFF9F7F1"
+        )
+        val capsuleMoaScheme = capsuleMoaSpec.toKeyboardColorScheme()
+        assertEquals(Color(0xFF464A54), capsuleMoaScheme.effectiveToolbarChipBackground)
+        assertEquals(Color(0xFFF8F5EC), capsuleMoaScheme.effectiveToolbarChipForeground)
+        assertEquals(Color(0xFF2A2F38), capsuleMoaScheme.effectivePanelForeground)
+
+        // 4. Standard dark & light schemes preserve their keycap styling and crisp contrast
+        assertEquals(KeyboardColorScheme.DefaultDark.keyBackground, KeyboardColorScheme.DefaultDark.effectiveToolbarChipBackground)
+        assertEquals(KeyboardColorScheme.DefaultLight.keyBackground, KeyboardColorScheme.DefaultLight.effectiveToolbarChipBackground)
+
+        // 5. Semi-transparent dark glass themes keep translucent dark chip & light foreground
+        val eclipseSpec = KeyboardThemeSpec(
+            id = "victory_eclipse",
+            name = "Victory Eclipse",
+            isDark = true,
+            background = ThemeBackgroundSpec(solidColor = "#FF081914"),
+            characterKey = KeycapStyleSpec(background = "#520A1210", foreground = "#FFF3F7F5"),
+            functionalKey = KeycapStyleSpec(background = "#80050A08", foreground = "#FFF3F7F5"),
+            suggestionBackground = ThemeBackgroundSpec(solidColor = "#00000000"),
+            suggestionForeground = "#FFEBF4F0"
+        )
+        val eclipseScheme = eclipseSpec.toKeyboardColorScheme()
+        assertEquals(Color(0x520A1210), eclipseScheme.effectiveToolbarChipBackground)
+        assertEquals(Color(0xFFF3F7F5), eclipseScheme.effectiveToolbarChipForeground)
+    }
 }
 

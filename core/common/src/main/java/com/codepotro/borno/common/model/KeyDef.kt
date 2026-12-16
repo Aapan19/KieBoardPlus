@@ -391,7 +391,61 @@ data class KeyboardLayoutDef(
         return this.rows
     }
 
+    fun resolveCoreRowsForAlpha(showNumberRow: Boolean): List<KeyRow> {
+        if (!showNumberRow || isSymbolsLayout() || id != "en_qwerty" || rows.isEmpty()) {
+            return rows
+        }
+        val firstRow = rows[0]
+        if (firstRow.keys.size < EnQwertyTopRowLabels.size) {
+            return rows
+        }
+        val matchesQwertyTopRow = EnQwertyTopRowLabels.indices.all { i ->
+            val key = firstRow.keys[i]
+            key.type == KeyType.CHARACTER && key.label.equals(EnQwertyTopRowLabels[i], ignoreCase = true)
+        }
+        if (!matchesQwertyTopRow) {
+            return rows
+        }
+
+        val updatedFirstRowKeys = firstRow.keys.mapIndexed { index, key ->
+            if (index >= EnQwertyNumberRowSymbolHints.size || !isSingleAsciiDigit(key.flickUp)) {
+                key
+            } else {
+                val symbol = EnQwertyNumberRowSymbolHints[index]
+                val preservedMoreKeys = key.moreKeys.filterNot { isSingleAsciiDigit(it) || it == symbol }
+                val updatedMoreKeys = listOf(symbol) + preservedMoreKeys
+                val updatedShiftedFlickUp = if (isSingleAsciiDigit(key.shiftedFlickUp)) symbol else key.shiftedFlickUp
+                val updatedShiftedMoreKeys = key.shiftedMoreKeys?.let { shifted ->
+                    if (shifted.any { isSingleAsciiDigit(it) }) {
+                        listOf(symbol) + shifted.filterNot { isSingleAsciiDigit(it) || it == symbol }
+                    } else {
+                        shifted
+                    }
+                }
+                key.copy(
+                    flickUp = symbol,
+                    moreKeys = updatedMoreKeys,
+                    shiftedFlickUp = updatedShiftedFlickUp,
+                    shiftedMoreKeys = updatedShiftedMoreKeys
+                )
+            }
+        }
+        return listOf(firstRow.copy(keys = updatedFirstRowKeys)) + rows.drop(1)
+    }
+
     companion object {
+        private val EnQwertyTopRowLabels: List<String> = listOf(
+            "q", "w", "e", "r", "t", "y", "u", "i", "o", "p"
+        )
+
+        val EnQwertyNumberRowSymbolHints: List<String> = listOf(
+            "%", "\\", "|", "=", "[", "]", "<", ">", "{", "}"
+        )
+
+        private fun isSingleAsciiDigit(token: String?): Boolean {
+            return token != null && token.length == 1 && token[0] in '0'..'9'
+        }
+
         val SymbolsEnQwertyRow = KeyRow(
             listOf(
                 KeyDef("÷"),
