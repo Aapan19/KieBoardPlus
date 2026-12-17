@@ -238,6 +238,7 @@ class SandboxedClipboardManagerTest {
         storeFakeImage(manager, "a.png")
         manager.addImage("a.png", timestamp = 3_000L, notifyQuickPaste = false)
         manager.addClip("middle text", notifyQuickPaste = false, timestamp = 2_000L)
+        kotlinx.coroutines.runBlocking { manager.saveClipsToDiskAwait() }
 
         val reloaded = SandboxedClipboardManager(filesDir = tempFolder.root)
         assertEquals(3, reloaded.clips.size)
