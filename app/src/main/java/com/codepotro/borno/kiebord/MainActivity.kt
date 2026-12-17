@@ -64,6 +64,7 @@ import com.codepotro.borno.kiebord.ui.settings.PersonalDictionaryScreen
 import com.codepotro.borno.kiebord.ui.settings.DarkSettingsColors
 import com.codepotro.borno.kiebord.ui.settings.KeyboardLayoutsScreen
 import com.codepotro.borno.kiebord.ui.settings.LanguageExtensionsScreen
+import com.codepotro.borno.kiebord.ui.settings.TranslatorSettingsScreen
 import com.codepotro.borno.kiebord.ui.settings.LightSettingsColors
 import com.codepotro.borno.kiebord.ui.settings.LocalSettingsColors
 import com.codepotro.borno.kiebord.ui.settings.PreferencesScreen
@@ -825,6 +826,10 @@ fun KiebordSettingsApp(
                             onClearPendingImportUri = onClearPendingLangPackImportUri,
                             onBack = navigateBack
                         )
+                    }
+
+                    is SettingsScreen.Translator -> {
+                        TranslatorSettingsScreen(onBack = navigateBack)
                     }
 
                     is SettingsScreen.BackupRestore -> {
