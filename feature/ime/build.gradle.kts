@@ -119,7 +119,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.emoji2.emojipicker)
     implementation(libs.androidx.emoji2)
-    implementation(libs.mlkit.translate)
+    api(libs.mlkit.translate)
 
     testImplementation(libs.junit)
 }
