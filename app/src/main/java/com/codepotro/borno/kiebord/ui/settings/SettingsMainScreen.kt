@@ -229,6 +229,13 @@ fun SettingsMainScreen(
             )
 
             SettingsNavigationItem(
+                title = "Preferences",
+                icon = Icons.Outlined.Tune,
+                position = GroupPosition.MIDDLE,
+                onClick = { onNavigate(SettingsScreen.Preferences) }
+            )
+
+            SettingsNavigationItem(
                 title = "Live Translator",
                 icon = Icons.Outlined.Translate,
                 position = GroupPosition.BOTTOM,
