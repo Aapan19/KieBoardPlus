@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -228,10 +229,10 @@ fun SettingsMainScreen(
             )
 
             SettingsNavigationItem(
-                title = "Preferences",
-                icon = Icons.Outlined.Tune,
+                title = "Live Translator",
+                icon = Icons.Outlined.Translate,
                 position = GroupPosition.BOTTOM,
-                onClick = { onNavigate(SettingsScreen.Preferences) }
+                onClick = { onNavigate(SettingsScreen.Translator) }
             )
         }
 
