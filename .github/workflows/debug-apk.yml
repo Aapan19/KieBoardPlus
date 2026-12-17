@@ -6,6 +6,7 @@ on:
       - main
       - feature/borno-plus-cloud-debug-build
       - feature/borno-plus-phonetic-candidates
+      - feature/live-translator-foundation
   workflow_dispatch:
 
 permissions:
