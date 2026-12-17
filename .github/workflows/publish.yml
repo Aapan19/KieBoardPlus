@@ -76,6 +76,7 @@ jobs:
       - name: Rename APK with Version Tag
         run: |
           VERSION="${GITHUB_REF_NAME:-$GITHUB_SHA}"
+          VERSION="${VERSION//\//-}"
           cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Kiebord-${VERSION}.apk
 
       - name: Upload APK to Workflow Artifacts
