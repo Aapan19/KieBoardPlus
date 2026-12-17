@@ -6,6 +6,7 @@ on:
       - main
       - feature/borno-plus-cloud-debug-build
       - feature/borno-plus-phonetic-candidates
+      - feature/word-backup
   workflow_dispatch:
 
 permissions:
@@ -63,6 +64,8 @@ jobs:
         run: >-
           ./gradlew :core:data:testDebugUnitTest
           --tests "com.codepotro.borno.data.prefs.KiebordPreferencesTest"
+          --tests "com.codepotro.borno.data.dictionary.LearnedWordsBackupTest"
+          --tests "com.codepotro.borno.data.dictionary.BornoSuggestionChoiceRepositoryTest"
           --no-daemon
 
       - name: Build Debug APK
