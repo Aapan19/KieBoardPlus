@@ -15,7 +15,7 @@ data class KiebordPreferences(
     val showNumberRow: Boolean = false,
     val showKeyBorders: Boolean = true,
     val showKeyShadows: Boolean = true,
-    val showKeyPopups: Boolean = true,
+    val showKeyPopups: Boolean = false,
     val showSecondaryKeys: Boolean = true,
     val showGlobeKey: Boolean = true,
     val showEmojiKey: Boolean = false,
@@ -23,7 +23,7 @@ data class KiebordPreferences(
     val recentEmojis: List<String> = emptyList(),
 
     // Preferences & Haptics
-    val vibrateOnKeypress: Boolean = true,
+    val vibrateOnKeypress: Boolean = false,
     val vibrationType: String = VIBRATION_TYPE_HAPTIC,
     val vibrationStrength: Int = 50, // 0 - 100%
     val soundOnKeypress: Boolean = false,
@@ -46,7 +46,7 @@ data class KiebordPreferences(
     val longPressDeleteEnabled: Boolean = true,
     val selectiveDeleteEnabled: Boolean = true,
     val selectiveDeleteMode: String = DELETE_MODE_WORD,
-    val fastDeleteEnabled: Boolean = false,
+    val fastDeleteEnabled: Boolean = true,
     val volumeKeyGesturesEnabled: Boolean = false,
     val volumeKeyGestureAction: String = VOLUME_ACTION_MOVE_CURSOR,
 
@@ -66,7 +66,7 @@ data class KiebordPreferences(
     val bengaliShowRawInputCandidate: Boolean = true,
     val bornoRememberSuggestionChoice: Boolean = true,
     val learnedWordsEnabled: Boolean = true,
-    val gestureTypingEnabled: Boolean = true,
+    val gestureTypingEnabled: Boolean = false,
     val showGestureTrail: Boolean = true,
     val autoCapitalization: Boolean = true,
     val doubleSpacePeriod: Boolean = true,

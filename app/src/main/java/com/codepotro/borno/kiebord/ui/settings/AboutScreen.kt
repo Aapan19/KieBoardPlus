@@ -368,10 +368,18 @@ fun AboutScreen(
         SettingsGroup {
             SettingsNavigationItem(
                 title = "Maintainer",
-                subtitle = "Jayed Ahsan Saad & Shahjalal Aapan",
+                subtitle = "Jayed Ahsan Saad",
                 icon = Icons.Outlined.Person,
                 position = GroupPosition.TOP,
                 onClick = { openUrl(context, "https://jayed.me") }
+            )
+
+            SettingsNavigationItem(
+                title = "Contributor",
+                subtitle = "Shahjalal Aapan",
+                icon = Icons.Outlined.Person,
+                position = GroupPosition.MIDDLE,
+                onClick = { openUrl(context, "https://github.com/Aapan19") }
             )
 
             SettingsNavigationItem(

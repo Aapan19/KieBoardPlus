@@ -11,6 +11,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -430,7 +431,12 @@ fun KiebordSettingsApp(
     var isPredictiveBackActive by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // Keeps each screen's scroll position while a sub-menu is open on top of it.
+    val screenStates = rememberSaveableStateHolder()
+
     val navigateTo: (SettingsScreen) -> Unit = { screen ->
+        // A newly opened menu starts at the top.
+        screenStates.removeState(screen.toString())
         backStack = backStack + currentScreen
         currentScreen = screen
     }
@@ -507,6 +513,7 @@ fun KiebordSettingsApp(
                 },
                 label = "SettingsInnerContentTransition"
             ) { screen ->
+                screenStates.SaveableStateProvider(screen.toString()) {
                 when (screen) {
                     is SettingsScreen.Main -> {
                         SettingsMainScreen(
@@ -865,6 +872,7 @@ fun KiebordSettingsApp(
                             }
                         )
                     }
+                }
                 }
             }
         }

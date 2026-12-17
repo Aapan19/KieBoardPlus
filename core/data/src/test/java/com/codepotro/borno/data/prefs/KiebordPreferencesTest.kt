@@ -17,6 +17,14 @@ class KiebordPreferencesTest {
     }
 
     @Test
+    fun testKeypressAndGlideDefaultsAreOff() {
+        val prefs = KiebordPreferences()
+        assertEquals(false, prefs.vibrateOnKeypress)
+        assertEquals(false, prefs.showKeyPopups)
+        assertEquals(false, prefs.gestureTypingEnabled)
+    }
+
+    @Test
     fun testEmojiSuggestionsDefaultAndMutation() {
         val prefs = KiebordPreferences()
         assertEquals(true, prefs.emojiSuggestions)
@@ -60,10 +68,10 @@ class KiebordPreferencesTest {
     @Test
     fun testFastDeleteEnabledDefaultAndMutation() {
         val prefs = KiebordPreferences()
-        assertEquals(false, prefs.fastDeleteEnabled)
+        assertEquals(true, prefs.fastDeleteEnabled)
 
-        val enabledPrefs = prefs.copy(fastDeleteEnabled = true)
-        assertEquals(true, enabledPrefs.fastDeleteEnabled)
+        val disabledPrefs = prefs.copy(fastDeleteEnabled = false)
+        assertEquals(false, disabledPrefs.fastDeleteEnabled)
     }
 
     @Test
