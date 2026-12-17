@@ -22,6 +22,7 @@ class KiebordPreferencesTest {
         assertEquals(false, prefs.vibrateOnKeypress)
         assertEquals(false, prefs.showKeyPopups)
         assertEquals(false, prefs.gestureTypingEnabled)
+        assertEquals(false, prefs.multilingualTyping)
     }
 
     @Test

@@ -58,6 +58,7 @@ jobs:
           ./gradlew :feature:ime:testDebugUnitTest
           --tests "com.codepotro.borno.feature.ime.translit.BornoLexiconTest"
           --tests "com.codepotro.borno.feature.ime.translit.PhoneticAutoCorrectTest"
+          --tests "com.codepotro.borno.feature.ime.translit.MultilingualStateTest"
           --no-daemon
 
       - name: Run keyboard preference default tests
