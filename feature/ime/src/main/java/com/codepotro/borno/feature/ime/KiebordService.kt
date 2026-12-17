@@ -470,6 +470,7 @@ class KiebordService : InputMethodService() {
                 ?.addPrimaryClipChangedListener(clipboardListener)
         } catch (_: Exception) {}
         clipboardManager.syncFromSystemClipboard(this)
+        clipboardManager.screenshotWatcher()?.start()
         userDictionaryRepo = UserDictionaryRepository.getInstance(this)
         bornoSuggestionChoiceRepo = BornoSuggestionChoiceRepository.getInstance(this)
         personalDictionaryRepo = PersonalDictionaryRepository.getInstance(this)
@@ -893,6 +894,8 @@ class KiebordService : InputMethodService() {
                         updateSuggestions()
                     },
                     onOpenClipboardSettings = ::openClipboardSettings,
+                    onPasteImage = ::pasteClipImage,
+                    onRequestImageAccess = ::requestClipboardImageAccess,
                     lastDeletedBatch = lastDeletedBatchState,
                     onGestureCommit = ::handleGestureCommit,
                     onGestureLivePredict = ::predictLiveGestureCandidate,
@@ -2205,6 +2208,7 @@ class KiebordService : InputMethodService() {
                 }
             }
             KeyType.DELETE -> {
+                clipboardManager.onDeleteKey()
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
                 val isDirect = isPass || InputModeResolver.isDirectCommit(editorInfo) || PredefinedLayouts.isNumberLayout(activeLayout.id)
@@ -3618,7 +3622,7 @@ class KiebordService : InputMethodService() {
                 lastGestureCommittedWord = ""
                 val sysClip = (getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
                     ?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-                val textToPaste = sysClip ?: clipboardManager.clips.firstOrNull()?.text
+                val textToPaste = sysClip ?: clipboardManager.clips.firstOrNull { !it.isImage }?.text
                 if (!textToPaste.isNullOrEmpty()) {
                     ic.commitText(textToPaste, 1)
                     finishComposing()
@@ -3790,6 +3794,53 @@ class KiebordService : InputMethodService() {
         }
 
         return lastToken(textToProcess)
+    }
+
+    private fun requestClipboardImageAccess() {
+        try {
+            startActivity(
+                Intent(this, com.codepotro.borno.feature.ime.clipboard.ClipboardPermissionActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun pasteClipImage(entry: com.codepotro.borno.feature.ime.clipboard.ClipboardEntry) {
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo ?: return
+        val file = clipboardManager.imageFile(entry)
+        if (file == null || !file.exists()) {
+            android.widget.Toast.makeText(this, "Screenshot not found", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val mime = clipboardManager.imageMime(entry)
+        val supported = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info)
+            .any { android.content.ClipDescription.compareMimeTypes(mime, it) }
+        if (!supported) {
+            android.widget.Toast.makeText(this, "This app does not accept images from the keyboard", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val flags = if (Build.VERSION.SDK_INT >= 25) {
+                androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+            } else {
+                grantUriPermission(info.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                0
+            }
+            val content = androidx.core.view.inputmethod.InputContentInfoCompat(
+                uri,
+                android.content.ClipDescription("screenshot", arrayOf(mime)),
+                null
+            )
+            val ok = androidx.core.view.inputmethod.InputConnectionCompat.commitContent(ic, info, content, flags, null)
+            if (!ok) {
+                android.widget.Toast.makeText(this, "Could not paste the screenshot", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "Could not paste the screenshot", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun handleCandidateSelect(candidate: SuggestionCandidate) {
