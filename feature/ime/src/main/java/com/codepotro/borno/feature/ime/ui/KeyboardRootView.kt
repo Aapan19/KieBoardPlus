@@ -218,6 +218,7 @@ fun KeyboardRootView(
     isTranslatorBlocked: () -> Boolean = { false },
     onTranslated: (String) -> Unit = {},
     onTranslatorActiveChange: (Boolean) -> Unit = {},
+    onTranslatorSourceLanguage: (String) -> Unit = {},
     onOpenTranslatorSettings: () -> Unit = {},
     translatorResetTick: Int = 0,
     onRequestImageAccess: () -> Unit = {},
@@ -1393,6 +1394,7 @@ fun KeyboardRootView(
                     onTranslated = onTranslated,
                     onOpenSettings = onOpenTranslatorSettings,
                     onClose = { isTranslatorOpen = false },
+                    onSourceLanguage = onTranslatorSourceLanguage,
                     modifier = Modifier.padding(start = topBarStartInset, end = topBarEndInset)
                 )
             }

@@ -4,6 +4,14 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,6 +95,46 @@ private fun engineEnabled(settings: TranslatorSettings, engine: TranslatorEngine
     else -> settings.hasKey(engine)
 }
 
+private data class DropdownOption(val title: String, val note: String?, val enabled: Boolean)
+
+/** A tappable field that shows the current choice and opens a menu of options. */
+@Composable
+private fun DropdownField(label: String, selected: String, options: List<DropdownOption>, onSelect: (Int) -> Unit) {
+    val colors = LocalSettingsColors.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, colors.cardBorder, RoundedCornerShape(14.dp))
+                .clickable { open = true }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, color = colors.textSecondary, fontSize = 12.sp)
+                Text(selected, color = colors.textPrimary, fontSize = 16.sp)
+            }
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.textSecondary)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { index, option ->
+                DropdownMenuItem(
+                    enabled = option.enabled,
+                    onClick = { open = false; onSelect(index) },
+                    text = {
+                        Column {
+                            Text(option.title, fontSize = 15.sp)
+                            if (option.note != null) Text(option.note, fontSize = 12.sp)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -114,37 +162,21 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     ) {
         SettingsBox {
             SectionTitle("Translation engine", "Default: ML Kit (offline). To use an online engine, add its key on the API page first.")
-            TranslatorEngine.values().forEach { e ->
-                val enabled = engineEnabled(settings, e)
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        if (enabled) { engine = e; settings.engine = e }
-                        else Toast.makeText(context, "Add an API key first", Toast.LENGTH_SHORT).show()
-                    }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = engine == e, onClick = null, enabled = enabled)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            e.label,
-                            color = if (enabled) colors.textPrimary else colors.textSecondary,
-                            fontSize = 15.sp
-                        )
-                        if (!enabled) Text("Add an API key first", color = colors.textSecondary, fontSize = 12.sp)
-                        if (e == TranslatorEngine.AUTOMATIC && enabled) {
-                            Text("Uses online engines that have a key; falls back to ML Kit when offline or on failure", color = colors.textSecondary, fontSize = 12.sp)
-                        }
-                    }
+            DropdownField(
+                label = "Engine",
+                selected = engine.label,
+                options = TranslatorEngine.values().map { e ->
+                    val ok = engineEnabled(settings, e)
+                    DropdownOption(e.label, if (ok) null else "Add an API key first", ok)
+                } + DropdownOption("Bergamot (offline, open source)", "Coming in a later update", false),
+                onSelect = { index ->
+                    val e = TranslatorEngine.values().getOrNull(index)
+                    if (e != null && engineEnabled(settings, e)) { engine = e; settings.engine = e }
                 }
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = false, onClick = null, enabled = false)
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text("Bergamot (offline, open source)", color = colors.textSecondary, fontSize = 15.sp)
-                    Text("Coming in a later update", color = colors.textSecondary, fontSize = 12.sp)
-                }
+            )
+            if (engine == TranslatorEngine.AUTOMATIC) {
+                Spacer(Modifier.height(6.dp))
+                Text("Uses online engines that have a key; falls back to ML Kit when offline or on failure.", color = colors.textSecondary, fontSize = 12.sp)
             }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(onClick = onOpenApi, modifier = Modifier.fillMaxWidth()) { Text("Add / verify API keys") }
@@ -152,16 +184,12 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
 
         SettingsBox {
             SectionTitle("Translation style", "Followed by the online AI engines (Gemini, Groq, OpenRouter, ChatGPT, Grok). ML Kit, Google Translate and MyMemory ignore it.")
-            TranslationStyle.values().forEach { st ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { style = st; settings.style = st }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = style == st, onClick = null)
-                    Spacer(Modifier.width(10.dp))
-                    Text(st.label, color = colors.textPrimary, fontSize = 15.sp)
-                }
-            }
+            DropdownField(
+                label = "Style",
+                selected = style.label,
+                options = TranslationStyle.values().map { DropdownOption(it.label, null, true) },
+                onSelect = { index -> TranslationStyle.values().getOrNull(index)?.let { style = it; settings.style = it } }
+            )
         }
 
         SettingsBox {

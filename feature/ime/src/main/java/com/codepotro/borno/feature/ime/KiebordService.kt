@@ -943,6 +943,7 @@ class KiebordService : InputMethodService() {
                     isTranslatorBlocked = { InputModeResolver.isPasswordField(currentEditorInfoState) },
                     onTranslated = ::writeTranslationToRealField,
                     onTranslatorActiveChange = ::setTranslatorActive,
+                    onTranslatorSourceLanguage = ::switchLayoutForLanguage,
                     onOpenTranslatorSettings = ::openTranslatorSettings,
                     translatorResetTick = translatorResetTick,
                     onPasteImage = ::pasteClipImage,
@@ -1650,6 +1651,30 @@ class KiebordService : InputMethodService() {
         }
     }
 
+    /** Which translator language a keyboard layout types in, e.g. "bn_borno" -> "bn". Null if unknown. */
+    private fun layoutLanguageCode(layoutId: String): String? {
+        val langField = runCatching { layoutRepo.getLayout(layoutId).language }.getOrDefault("").lowercase()
+        return com.codepotro.borno.feature.ime.translate.TranslatorLanguage.values().firstOrNull {
+            layoutId.lowercase().startsWith(it.code + "_") || langField == it.code ||
+                langField.startsWith(it.code + "-") || langField.startsWith(it.code + "_") ||
+                langField == it.englishName.lowercase()
+        }?.code
+    }
+
+    /**
+     * Used by the translator: moves to an enabled layout that types in [code]. If several are enabled, the one
+     * used most recently for that language wins. Does nothing when no such layout is enabled.
+     */
+    private fun switchLayoutForLanguage(code: String) {
+        val available = layoutRepo.getAvailableLayouts().map { it.id }.toSet()
+        val enabled = preferencesState.enabledLayoutIds.toList().filter { it in available || it == KiebordPreferences.LAYOUT_AR_ARABIC }
+        val candidates = enabled.filter { layoutLanguageCode(it) == code }
+        if (candidates.isEmpty()) return
+        if (primaryAlphaLayout.id in candidates) return
+        val last = runCatching { preferencesRepo.getRuntimePreferences().getString("last_layout_for_lang_$code", null) }.getOrNull()
+        switchToLayout(if (last != null && last in candidates) last else candidates.first())
+    }
+
     fun switchToLayout(layoutId: String) {
         finishComposing()
         returnNumberLayout = null
@@ -1669,6 +1694,7 @@ class KiebordService : InputMethodService() {
             preferencesRepo.getRuntimePreferences()
                 .edit()
                 .putString("last_active_layout_id", layoutId)
+                .apply { layoutLanguageCode(layoutId)?.let { putString("last_layout_for_lang_$it", layoutId) } }
                 .apply()
         } catch (_: Exception) {}
         serviceScope.launch {

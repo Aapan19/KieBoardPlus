@@ -178,7 +178,10 @@ object OnlineTranslators {
         engine: TranslatorEngine, key: String, text: String,
         from: TranslatorLanguage, to: TranslatorLanguage, model: String, style: TranslationStyle
     ): String {
-        val body = JSONObject().put("model", model).put(
+        val body = JSONObject().put("model", model).apply {
+            // gpt-oss models "think" first, which is slow; ask for the lowest effort.
+            if (engine == TranslatorEngine.GROQ && "gpt-oss" in model) put("reasoning_effort", "low")
+        }.put(
             "messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt(text, from, to, style)))
         )
         val headers = HashMap<String, String>().apply {
@@ -222,9 +225,8 @@ object OnlineTranslators {
             throw e
         } catch (e: java.io.IOException) {
             throw TranslationException("Network error: " + e.javaClass.simpleName + " " + (e.message ?: ""), TranslationException.Kind.NETWORK)
-        } finally {
-            conn.disconnect()
         }
+        // No disconnect(): keeping the connection alive lets the next request skip the slow HTTPS handshake.
     }
 
     internal fun unescapeHtml(s: String): String =

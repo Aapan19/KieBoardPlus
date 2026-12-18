@@ -46,7 +46,7 @@ import com.codepotro.borno.theme.KiebordTheme
 import kotlinx.coroutines.delay
 
 /** How long the person must stop typing before an online translation request is sent. */
-internal const val TRANSLATE_PAUSE_MS = 800L
+internal const val TRANSLATE_PAUSE_MS = 400L
 /** Offline translation is free and instant, so it reacts faster. */
 internal const val OFFLINE_PAUSE_MS = 250L
 private const val POLL_MS = 150L
@@ -65,6 +65,7 @@ fun TranslatorBar(
     onTranslated: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
+    onSourceLanguage: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -83,6 +84,9 @@ fun TranslatorBar(
     var busy by remember { mutableStateOf(false) }
     // Bumped when the languages change so the same text is translated again.
     var languageVersion by remember { mutableStateOf(0) }
+
+    // Switch the keyboard layout to the language being translated from (when such a layout is enabled).
+    LaunchedEffect(source) { onSourceLanguage(source.code) }
 
     LaunchedEffect(languageVersion) {
         var lastSeen = "\u0000"

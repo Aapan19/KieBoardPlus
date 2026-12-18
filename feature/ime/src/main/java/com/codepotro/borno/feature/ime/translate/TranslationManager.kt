@@ -10,6 +10,10 @@ import kotlinx.coroutines.withContext
 data class TranslationResult(val text: String, val engineUsed: TranslatorEngine, val fellBack: Boolean = false)
 
 object TranslationManager {
+    /** Remembers recent results so retyping or toggling back and forth is instant and free. */
+    private val cache = object : LinkedHashMap<String, TranslationResult>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TranslationResult>?) = size > 64
+    }
 
     private fun isOnline(context: Context): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
@@ -24,7 +28,9 @@ object TranslationManager {
     suspend fun translate(context: Context, text: String, from: TranslatorLanguage, to: TranslatorLanguage): TranslationResult {
         val settings = TranslatorSettings.get(context)
         val chosen = settings.engine
-        return withContext(Dispatchers.IO) {
+        val cacheKey = listOf(chosen.id, chosen.let { if (it in TranslatorEngine.aiEngines) settings.model(it) else "" }, settings.style.id, from.code, to.code, text).joinToString("\u0001")
+        synchronized(cache) { cache[cacheKey] }?.let { return it }
+        val fresh = withContext(Dispatchers.IO) {
             when (chosen) {
                 TranslatorEngine.ML_KIT -> TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT)
                 TranslatorEngine.AUTOMATIC -> {
@@ -44,6 +50,9 @@ object TranslationManager {
                 }
             }
         }
+        // Results that fell back to ML Kit are not cached, so the online engine is retried next time.
+        if (!fresh.fellBack) synchronized(cache) { cache[cacheKey] = fresh }
+        return fresh
     }
 
     /** Tries every key the person added for this engine, one after another, until one works. */
