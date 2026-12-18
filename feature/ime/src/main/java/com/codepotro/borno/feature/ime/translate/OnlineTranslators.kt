@@ -75,7 +75,7 @@ object OnlineTranslators {
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }
             }
         } catch (e: Exception) {
-            throw TranslationException("Network error", TranslationException.Kind.NETWORK)
+            throw TranslationException("Network error: " + e.javaClass.simpleName + " " + (e.message ?: ""), TranslationException.Kind.NETWORK)
         }
         try {
             conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
@@ -84,7 +84,7 @@ object OnlineTranslators {
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code in 200..299) return text
             throw TranslationException(
-                "HTTP $code",
+                "HTTP $code " + text.take(160).replace("\n", " "),
                 when (code) {
                     400, 401, 403 -> TranslationException.Kind.BAD_KEY
                     429 -> TranslationException.Kind.QUOTA
@@ -94,7 +94,7 @@ object OnlineTranslators {
         } catch (e: TranslationException) {
             throw e
         } catch (e: java.io.IOException) {
-            throw TranslationException("Network error", TranslationException.Kind.NETWORK)
+            throw TranslationException("Network error: " + e.javaClass.simpleName + " " + (e.message ?: ""), TranslationException.Kind.NETWORK)
         } finally {
             conn.disconnect()
         }

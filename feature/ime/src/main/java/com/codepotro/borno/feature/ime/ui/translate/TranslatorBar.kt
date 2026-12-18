@@ -104,14 +104,14 @@ fun TranslatorBar(
                     translated = ""
                     needsPackHelp = e.message == "Language pack missing"
                     message = when {
-                        needsPackHelp -> "অফলাইন ভাষা প্যাক নেই। সেটিংসে ডাউনলোড করুন।"
-                        e.kind == TranslationException.Kind.BAD_KEY -> "API key কাজ করেনি। সেটিংস দেখুন।"
-                        e.kind == TranslationException.Kind.QUOTA -> "ব্যবহারের সীমা শেষ। পরে চেষ্টা করুন।"
-                        e.kind == TranslationException.Kind.NETWORK -> "ইন্টারনেট সমস্যা।"
-                        else -> "অনুবাদ করা যায়নি।"
+                        needsPackHelp -> "Offline language pack missing. Download it in Settings."
+                        e.kind == TranslationException.Kind.BAD_KEY -> "API key did not work. Check Settings."
+                        e.kind == TranslationException.Kind.QUOTA -> "Usage limit reached. Try again later."
+                        e.kind == TranslationException.Kind.NETWORK -> "Network problem."
+                        else -> "Could not translate."
                     }
                 } catch (e: Exception) {
-                    translated = ""; message = "অনুবাদ করা যায়নি।"
+                    translated = ""; message = "Could not translate: " + e.javaClass.simpleName + " " + (e.message ?: "")
                 }
                 busy = false
                 lastDone = text
@@ -127,7 +127,7 @@ fun TranslatorBar(
             .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            LangChip(source.bengaliName, fg) { picking = if (picking == "source") null else "source" }
+            LangChip(source.englishName, fg) { picking = if (picking == "source") null else "source" }
             Box(
                 modifier = Modifier.size(30.dp).clip(CircleShape).clickable {
                     val s = source; source = target; target = s
@@ -136,10 +136,10 @@ fun TranslatorBar(
                 },
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Outlined.SwapHoriz, contentDescription = "Swap", tint = fg, modifier = Modifier.size(20.dp)) }
-            LangChip(target.bengaliName, fg) { picking = if (picking == "target") null else "target" }
+            LangChip(target.englishName, fg) { picking = if (picking == "target") null else "target" }
             Spacer(Modifier.weight(1f))
             Text(
-                "সেটিংস", color = fg.copy(alpha = 0.7f), fontSize = 12.sp,
+                "Settings", color = fg.copy(alpha = 0.7f), fontSize = 12.sp,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenSettings() }.padding(horizontal = 8.dp, vertical = 6.dp)
             )
             Box(
@@ -155,7 +155,7 @@ fun TranslatorBar(
             ) {
                 TranslatorLanguage.values().forEach { lang ->
                     val selected = (if (picking == "source") source else target) == lang
-                    LangChip(lang.bengaliName, fg, selected) {
+                    LangChip(lang.englishName, fg, selected) {
                         if (picking == "source") { source = lang; settings.source = lang }
                         else { target = lang; settings.target = lang }
                         picking = null
@@ -175,11 +175,11 @@ fun TranslatorBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val shown = when {
-                locked -> "পাসওয়ার্ড ঘরে অনুবাদ বন্ধ"
+                locked -> "Translation is off in password fields"
                 translated.isNotEmpty() -> translated
                 message != null -> message!!
-                busy -> "অনুবাদ হচ্ছে…"
-                else -> "লিখুন, থামলে অনুবাদ আসবে"
+                busy -> "Translating…"
+                else -> "Type, then pause to see the translation"
             }
             Text(
                 shown,
@@ -191,7 +191,7 @@ fun TranslatorBar(
             )
             if (needsPackHelp) {
                 Text(
-                    "খুলুন", color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    "Open", color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenSettings() }.padding(8.dp)
                 )
             }

@@ -106,13 +106,13 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsBox {
-            SectionTitle("অনুবাদ ইঞ্জিন", "ডিফল্ট: ML Kit (অফলাইন)। অনলাইন ইঞ্জিন চালু করতে আগে API পেজে key দিন।")
+            SectionTitle("Translation engine", "Default: ML Kit (offline). To use an online engine, add its key on the API page first.")
             TranslatorEngine.values().forEach { e ->
                 val enabled = engineEnabled(settings, e)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable {
                         if (enabled) { engine = e; settings.engine = e }
-                        else Toast.makeText(context, "আগে API key দিন", Toast.LENGTH_SHORT).show()
+                        else Toast.makeText(context, "Add an API key first", Toast.LENGTH_SHORT).show()
                     }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -124,9 +124,9 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                             color = if (enabled) colors.textPrimary else colors.textSecondary,
                             fontSize = 15.sp
                         )
-                        if (!enabled) Text("আগে API key দিন", color = colors.textSecondary, fontSize = 12.sp)
+                        if (!enabled) Text("Add an API key first", color = colors.textSecondary, fontSize = 12.sp)
                         if (e == TranslatorEngine.AUTOMATIC && enabled) {
-                            Text("অনলাইনে key-ওয়ালা ইঞ্জিন, অফলাইন বা ব্যর্থ হলে ML Kit", color = colors.textSecondary, fontSize = 12.sp)
+                            Text("Uses online engines that have a key; falls back to ML Kit when offline or on failure", color = colors.textSecondary, fontSize = 12.sp)
                         }
                     }
                 }
@@ -135,36 +135,36 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 RadioButton(selected = false, onClick = null, enabled = false)
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text("Bergamot (অফলাইন, ওপেন-সোর্স)", color = colors.textSecondary, fontSize = 15.sp)
-                    Text("পরের ধাপে আসছে", color = colors.textSecondary, fontSize = 12.sp)
+                    Text("Bergamot (offline, open source)", color = colors.textSecondary, fontSize = 15.sp)
+                    Text("Coming in a later update", color = colors.textSecondary, fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = onOpenApi, modifier = Modifier.fillMaxWidth()) { Text("API key দিন / যাচাই করুন") }
+            OutlinedButton(onClick = onOpenApi, modifier = Modifier.fillMaxWidth()) { Text("Add / verify API keys") }
         }
 
         SettingsBox {
-            SectionTitle("ডিফল্ট ভাষা")
+            SectionTitle("Default languages")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { picking = "source" }, modifier = Modifier.weight(1f)) {
-                    Text("থেকে: ${source.bengaliName}")
+                    Text("From: ${source.englishName}")
                 }
                 OutlinedButton(onClick = { picking = "target" }, modifier = Modifier.weight(1f)) {
-                    Text("এ: ${target.bengaliName}")
+                    Text("To: ${target.englishName}")
                 }
             }
         }
 
         SettingsBox {
-            SectionTitle("অফলাইন ভাষা প্যাক", "ML Kit অফলাইনে অনুবাদ করতে প্যাক লাগে (প্রতিটি প্রায় ৩০ MB)। ইংরেজি আগে থেকেই আছে।")
+            SectionTitle("Offline language packs", "ML Kit needs a pack for each language to translate offline (about 30 MB each). English is built in.")
             TranslatorLanguage.values().forEachIndexed { index, lang ->
                 if (index > 0) HorizontalDivider(color = colors.divider)
                 val state = packs[lang] ?: "busy"
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${lang.bengaliName} · ${lang.nativeName}", color = colors.textPrimary, fontSize = 15.sp)
+                        Text("${lang.englishName} · ${lang.nativeName}", color = colors.textPrimary, fontSize = 15.sp)
                         Text(
-                            when (state) { "yes" -> "ডাউনলোড করা আছে"; "busy" -> "অপেক্ষা করুন…"; else -> "ডাউনলোড করা নেই" },
+                            when (state) { "yes" -> "Downloaded"; "busy" -> "Please wait…"; else -> "Not downloaded" },
                             color = colors.textSecondary, fontSize = 12.sp
                         )
                     }
@@ -176,16 +176,16 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                                     runCatching { MlKitTranslator.deletePack(lang) }
                                     packs[lang] = if (runCatching { MlKitTranslator.isPackDownloaded(lang) }.getOrDefault(false)) "yes" else "no"
                                 }
-                            }) { Text("মুছুন") }
+                            }) { Text("Delete") }
                         } else if (state == "no") {
                             Button(onClick = {
                                 packs[lang] = "busy"
                                 scope.launch {
-                                    val ok = runCatching { MlKitTranslator.downloadPack(lang) }.isSuccess
-                                    packs[lang] = if (ok) "yes" else "no"
-                                    if (!ok) Toast.makeText(context, "ডাউনলোড হয়নি, ইন্টারনেট দেখুন", Toast.LENGTH_SHORT).show()
+                                    val err = runCatching { MlKitTranslator.downloadPack(lang) }.exceptionOrNull()
+                                    packs[lang] = if (err == null) "yes" else "no"
+                                    if (err != null) Toast.makeText(context, "Download failed: " + err.javaClass.simpleName + ": " + (err.message ?: ""), Toast.LENGTH_LONG).show()
                                 }
-                            }) { Text("ডাউনলোড") }
+                            }) { Text("Download") }
                         }
                     }
                 }
@@ -197,13 +197,13 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     picking?.let { which ->
         AlertDialog(
             onDismissRequest = { picking = null },
-            confirmButton = { TextButton(onClick = { picking = null }) { Text("বন্ধ") } },
-            title = { Text(if (which == "source") "যে ভাষা থেকে" else "যে ভাষায়") },
+            confirmButton = { TextButton(onClick = { picking = null }) { Text("Close") } },
+            title = { Text(if (which == "source") "Translate from" else "Translate to") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     TranslatorLanguage.values().forEach { lang ->
                         Text(
-                            "${lang.bengaliName} · ${lang.nativeName}",
+                            "${lang.englishName} · ${lang.nativeName}",
                             modifier = Modifier.fillMaxWidth().clickable {
                                 if (which == "source") { source = lang; settings.source = lang }
                                 else { target = lang; settings.target = lang }
@@ -230,12 +230,12 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            "key শুধু আপনার ফোনে থাকে। অনুবাদের সময় শুধু আপনার বাছাই করা ইঞ্জিনে পাঠানো হয়।",
+            "Keys stay on your phone. A key is sent only to the engine it belongs to when translating.",
             color = colors.textSecondary, fontSize = 13.sp
         )
         API_KEY_INFOS.forEach { info ->
             var key by remember { mutableStateOf(settings.apiKey(info.engine)) }
-            var status by remember { mutableStateOf(if (settings.isVerified(info.engine)) "✓ যাচাই হয়েছে" else "") }
+            var status by remember { mutableStateOf(if (settings.isVerified(info.engine)) "✓ Verified" else "") }
             var busy by remember { mutableStateOf(false) }
             SettingsBox {
                 SectionTitle(info.title, info.note)
@@ -254,16 +254,20 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.keyPageUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
-                    }) { Text("API key নিন") }
+                    }) { Text("Get API key") }
                     Button(enabled = key.isNotBlank() && !busy, onClick = {
-                        busy = true; status = "যাচাই চলছে…"
+                        busy = true; status = "Verifying…"
                         scope.launch {
                             val r = TranslationManager.verifyKey(info.engine, key.trim())
                             busy = false
-                            if (r.isSuccess) { settings.setVerified(info.engine, true); status = "✓ যাচাই হয়েছে" }
-                            else { settings.setVerified(info.engine, false); status = "✗ কাজ করেনি: key বা ইন্টারনেট/বিলিং দেখুন" }
+                            if (r.isSuccess) { settings.setVerified(info.engine, true); status = "✓ Verified" }
+                            else {
+                                settings.setVerified(info.engine, false)
+                                val e = r.exceptionOrNull()
+                                status = "✗ Failed: " + (e?.javaClass?.simpleName ?: "") + ": " + (e?.message ?: "")
+                            }
                         }
-                    }) { Text("যাচাই করুন") }
+                    }) { Text("Verify") }
                 }
                 if (status.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
