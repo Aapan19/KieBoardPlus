@@ -66,6 +66,7 @@ data class KiebordPreferences(
     val bengaliShowRawInputCandidate: Boolean = true,
     val bornoRememberSuggestionChoice: Boolean = false,
     val learnedWordsEnabled: Boolean = true,
+    val learnedWordsMinOccurrences: Int = DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES,
     val gestureTypingEnabled: Boolean = true,
     val showGestureTrail: Boolean = true,
     val autoCapitalization: Boolean = true,
@@ -156,6 +157,10 @@ data class KiebordPreferences(
 
         const val SUGGESTION_BAR_MODE_NORMAL = "normal"
         const val SUGGESTION_BAR_MODE_SCROLLABLE = "scrollable"
+
+        const val MIN_LEARNED_WORDS_OCCURRENCES = 1
+        const val MAX_LEARNED_WORDS_OCCURRENCES = 5
+        const val DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES = 2
 
         const val LAYOUT_EN_QWERTY = "en_qwerty"
         const val LAYOUT_BN_BORNO = "bn_borno"

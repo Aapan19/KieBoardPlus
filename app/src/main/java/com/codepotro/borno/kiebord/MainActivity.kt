@@ -119,6 +119,11 @@ class MainActivity : ComponentActivity() {
                 initial = preferencesRepo.getInitialPreferences()
             )
 
+            LaunchedEffect(preferences.learnedWordsMinOccurrences) {
+                UserDictionaryRepository.getInstance(applicationContext)
+                    .updateLearnThreshold(preferences.learnedWordsMinOccurrences)
+            }
+
             val isDark = isSystemInDarkTheme()
             val settingsColors = if (isDark) DarkSettingsColors else LightSettingsColors
 
@@ -733,6 +738,9 @@ fun KiebordSettingsApp(
                             },
                             onUpdateLearnedWordsEnabled = { enabled ->
                                 scope.launch { preferencesRepo.updateLearnedWordsEnabled(enabled) }
+                            },
+                            onUpdateLearnedWordsMinOccurrences = { occurrences ->
+                                scope.launch { preferencesRepo.updateLearnedWordsMinOccurrences(occurrences) }
                             },
                             onDeleteLearnedWords = {
                                 UserDictionaryRepository.getInstance(context).clearAll()

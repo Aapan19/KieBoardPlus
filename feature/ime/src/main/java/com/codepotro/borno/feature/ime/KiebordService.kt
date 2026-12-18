@@ -565,6 +565,7 @@ class KiebordService : InputMethodService() {
 
     private fun applyPreferences(prefs: KiebordPreferences) {
         preferencesState = prefs
+        userDictionaryRepo.updateLearnThreshold(prefs.learnedWordsMinOccurrences)
         clipboardManager.updateAutoDeletePolicy(
             enabled = prefs.autoDeleteRecentClips,
             durationHours = prefs.autoDeleteRecentClipsDurationHours

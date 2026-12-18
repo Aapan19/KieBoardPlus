@@ -212,6 +212,7 @@ class KiebordPreferencesRepository private constructor(
         val BENGALI_SHOW_RAW_INPUT_CANDIDATE = booleanPreferencesKey("pref_bengali_show_raw_input_candidate")
         val BORNO_REMEMBER_SUGGESTION_CHOICE = booleanPreferencesKey("pref_borno_remember_suggestion_choice")
         val LEARNED_WORDS_ENABLED = booleanPreferencesKey("pref_learned_words_enabled")
+        val LEARNED_WORDS_MIN_OCCURRENCES = intPreferencesKey("pref_learned_words_min_occurrences")
         val GESTURE_TYPING_ENABLED = booleanPreferencesKey("pref_gesture_typing_enabled")
         val SHOW_GESTURE_TRAIL = booleanPreferencesKey("pref_show_gesture_trail")
         val AUTO_CAPITALIZATION = booleanPreferencesKey("pref_auto_capitalization")
@@ -330,6 +331,12 @@ class KiebordPreferencesRepository private constructor(
                 bengaliShowRawInputCandidate = prefs[PreferencesKeys.BENGALI_SHOW_RAW_INPUT_CANDIDATE] ?: true,
                 bornoRememberSuggestionChoice = prefs[PreferencesKeys.BORNO_REMEMBER_SUGGESTION_CHOICE] ?: false,
                 learnedWordsEnabled = prefs[PreferencesKeys.LEARNED_WORDS_ENABLED] ?: true,
+                learnedWordsMinOccurrences = (prefs[PreferencesKeys.LEARNED_WORDS_MIN_OCCURRENCES]
+                    ?: KiebordPreferences.DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES)
+                    .coerceIn(
+                        KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES,
+                        KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES
+                    ),
                 gestureTypingEnabled = prefs[PreferencesKeys.GESTURE_TYPING_ENABLED] ?: true,
                 showGestureTrail = prefs[PreferencesKeys.SHOW_GESTURE_TRAIL] ?: true,
                 autoCapitalization = prefs[PreferencesKeys.AUTO_CAPITALIZATION] ?: true,
@@ -701,6 +708,14 @@ class KiebordPreferencesRepository private constructor(
 
     suspend fun updateLearnedWordsEnabled(enabled: Boolean) {
         context.kiebordDataStore.edit { it[PreferencesKeys.LEARNED_WORDS_ENABLED] = enabled }
+    }
+
+    suspend fun updateLearnedWordsMinOccurrences(occurrences: Int) {
+        val clamped = occurrences.coerceIn(
+            KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES,
+            KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES
+        )
+        context.kiebordDataStore.edit { it[PreferencesKeys.LEARNED_WORDS_MIN_OCCURRENCES] = clamped }
     }
 
     suspend fun updateGestureTypingEnabled(enabled: Boolean) {

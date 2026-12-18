@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.data.layout.LayoutRepository
 import com.codepotro.borno.data.prefs.KiebordPreferences
+import kotlin.math.roundToInt
 
 @Composable
 fun CorrectionsSuggestionsScreen(
@@ -55,6 +56,7 @@ fun CorrectionsSuggestionsScreen(
     onUpdateBengaliShowRawInputCandidate: (Boolean) -> Unit = {},
     onUpdateBornoRememberSuggestionChoice: (Boolean) -> Unit = {},
     onUpdateLearnedWordsEnabled: (Boolean) -> Unit = {},
+    onUpdateLearnedWordsMinOccurrences: (Int) -> Unit = {},
     onDeleteLearnedWords: () -> Unit = {},
     onUpdateGestureTyping: (Boolean) -> Unit,
     onUpdateShowGestureTrail: (Boolean) -> Unit,
@@ -256,6 +258,50 @@ fun CorrectionsSuggestionsScreen(
                 position = GroupPosition.TOP,
                 onCheckedChange = onUpdateLearnedWordsEnabled
             )
+
+            AnimatedVisibility(
+                visible = preferences.learnedWordsEnabled,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                val minOccurrences = preferences.learnedWordsMinOccurrences.coerceIn(
+                    KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES,
+                    KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES
+                )
+                val learningLevel = (KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES + KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES) - minOccurrences
+                val levelLabel = when (minOccurrences) {
+                    5 -> "Strict (5×)"
+                    4 -> "Careful (4×)"
+                    3 -> "Balanced (3×)"
+                    2 -> "Fast (2×)"
+                    else -> "Instant (1×)"
+                }
+                val levelSubtitle = if (minOccurrences == 1) {
+                    "Learns a word after typing it 1 time"
+                } else {
+                    "Learns a word after typing it $minOccurrences times"
+                }
+
+                SettingsSliderItem(
+                    title = "Learning Level",
+                    subtitle = levelSubtitle,
+                    value = learningLevel.toFloat(),
+                    valueRange = KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES.toFloat()..KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES.toFloat(),
+                    steps = 3,
+                    valueLabel = levelLabel,
+                    position = GroupPosition.MIDDLE,
+                    onValueChange = { rawLevel ->
+                        val snappedLevel = rawLevel.roundToInt().coerceIn(
+                            KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES,
+                            KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES
+                        )
+                        val nextOccurrences = (KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES + KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES) - snappedLevel
+                        if (nextOccurrences != minOccurrences) {
+                            onUpdateLearnedWordsMinOccurrences(nextOccurrences)
+                        }
+                    }
+                )
+            }
 
             SettingsNavigationItem(
                 title = "Delete Learned Words",

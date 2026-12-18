@@ -194,4 +194,19 @@ class KiebordPreferencesTest {
         assertEquals(true, updated.showEmojiRow)
         assertEquals(listOf("😊", "🔥"), updated.recentEmojis)
     }
+
+    @Test
+    fun testLearnedWordsMinOccurrencesDefaultAndMutation() {
+        val prefs = KiebordPreferences()
+        assertEquals(2, KiebordPreferences.DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES)
+        assertEquals(1, KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES)
+        assertEquals(5, KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES)
+        assertEquals(2, prefs.learnedWordsMinOccurrences)
+
+        val stricter = prefs.copy(learnedWordsMinOccurrences = 4)
+        assertEquals(4, stricter.learnedWordsMinOccurrences)
+
+        val instant = prefs.copy(learnedWordsMinOccurrences = 1)
+        assertEquals(1, instant.learnedWordsMinOccurrences)
+    }
 }
