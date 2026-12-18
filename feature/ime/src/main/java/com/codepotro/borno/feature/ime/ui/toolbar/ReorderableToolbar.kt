@@ -66,6 +66,7 @@ import com.codepotro.borno.theme.effectiveToolbarForeground
 enum class ToolbarAction {
     TEXT_EDIT,
     CLIPBOARD,
+    TRANSLATOR,
     THEME_TOGGLE,
     RESIZER,
     FLOATING,
@@ -154,6 +155,7 @@ fun ReorderableToolbar(
         mapOf(
             ToolbarAction.TEXT_EDIT to ToolbarItem(ToolbarAction.TEXT_EDIT, iconResId = R.drawable.ic_text_edit, description = "Text Edit"),
             ToolbarAction.CLIPBOARD to ToolbarItem(ToolbarAction.CLIPBOARD, icon = Icons.AutoMirrored.Outlined.Assignment, description = "Clipboard"),
+            ToolbarAction.TRANSLATOR to ToolbarItem(ToolbarAction.TRANSLATOR, icon = Icons.Outlined.Translate, description = "Translator"),
             ToolbarAction.THEME_TOGGLE to ToolbarItem(ToolbarAction.THEME_TOGGLE, icon = Icons.Outlined.Palette, description = "Themes"),
             ToolbarAction.RESIZER to ToolbarItem(ToolbarAction.RESIZER, iconResId = R.drawable.ic_resize, description = "Resize Keyboard"),
             ToolbarAction.FLOATING to ToolbarItem(ToolbarAction.FLOATING, iconResId = R.drawable.ic_floating_keyboard, description = "Floating Keyboard"),
