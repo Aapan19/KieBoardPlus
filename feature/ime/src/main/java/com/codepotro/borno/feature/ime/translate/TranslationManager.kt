@@ -31,26 +31,41 @@ object TranslationManager {
                     var online: TranslationResult? = null
                     if (isOnline(context)) {
                         for (engine in TranslatorEngine.onlineEngines) {
-                            val key = settings.apiKey(engine)
-                            if (key.isBlank()) continue
-                            online = runCatching {
-                                TranslationResult(OnlineTranslators.translate(engine, key, text, from, to), engine)
-                            }.getOrNull()
+                            if (!settings.hasKey(engine)) continue
+                            online = runCatching { viaEngine(settings, engine, text, from, to) }.getOrNull()
                             if (online != null) break
                         }
                     }
                     online ?: TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT, fellBack = true)
                 }
                 else -> {
-                    val key = settings.apiKey(chosen)
-                    if (key.isBlank()) throw TranslationException("No API key", TranslationException.Kind.BAD_KEY)
-                    TranslationResult(OnlineTranslators.translate(chosen, key, text, from, to), chosen)
+                    if (!settings.hasKey(chosen)) throw TranslationException("No API key", TranslationException.Kind.BAD_KEY)
+                    viaEngine(settings, chosen, text, from, to)
                 }
             }
         }
     }
 
-    suspend fun verifyKey(engine: TranslatorEngine, key: String): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching { OnlineTranslators.verify(engine, key) }
+    /** Tries every key the person added for this engine, one after another, until one works. */
+    private fun viaEngine(settings: TranslatorSettings, engine: TranslatorEngine, text: String, from: TranslatorLanguage, to: TranslatorLanguage): TranslationResult {
+        var last: TranslationException? = null
+        for (key in settings.apiKeys(engine)) {
+            try {
+                val out = OnlineTranslators.translate(engine, key, text, from, to, settings.model(engine), settings.style)
+                return TranslationResult(out, engine)
+            } catch (e: TranslationException) {
+                last = e
+                if (e.kind == TranslationException.Kind.NETWORK) break
+            }
+        }
+        throw last ?: TranslationException("No API key", TranslationException.Kind.BAD_KEY)
+    }
+
+    suspend fun verifyKey(engine: TranslatorEngine, key: String, model: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching { OnlineTranslators.verify(engine, key, model) }
+    }
+
+    suspend fun fetchModels(engine: TranslatorEngine, key: String): Result<List<String>> = withContext(Dispatchers.IO) {
+        runCatching { OnlineTranslators.listModels(engine, key) }
     }
 }

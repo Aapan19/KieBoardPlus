@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -78,6 +79,8 @@ fun TranslatorBar(
     var needsPackHelp by remember { mutableStateOf(false) }
     // Bumped when the languages change so the same text is translated again.
     var languageVersion by remember { mutableStateOf(0) }
+    // Set right after the tick is pressed: the next text change is our own insertion, so do not translate it again.
+    var justInserted by remember { mutableStateOf(false) }
 
     LaunchedEffect(languageVersion) {
         var lastSeen = ""
@@ -91,7 +94,10 @@ fun TranslatorBar(
             locked = false
             val text = runCatching { readText() }.getOrDefault("").takeLast(MAX_CHARS)
             val now = System.currentTimeMillis()
-            if (text != lastSeen) { lastSeen = text; lastChangeAt = now }
+            if (text != lastSeen) {
+                lastSeen = text; lastChangeAt = now
+                if (justInserted) { lastDone = text; justInserted = false }
+            }
             if (text.isBlank()) {
                 original = ""; translated = ""; message = null; lastDone = ""
             } else if (text != lastDone && now - lastChangeAt >= TRANSLATE_PAUSE_MS) {
@@ -127,6 +133,7 @@ fun TranslatorBar(
             .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.weight(1f)) {}
             LangChip(source.englishName, fg) { picking = if (picking == "source") null else "source" }
             Box(
                 modifier = Modifier.size(30.dp).clip(CircleShape).clickable {
@@ -137,21 +144,22 @@ fun TranslatorBar(
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Outlined.SwapHoriz, contentDescription = "Swap", tint = fg, modifier = Modifier.size(20.dp)) }
             LangChip(target.englishName, fg) { picking = if (picking == "target") null else "target" }
-            Spacer(Modifier.weight(1f))
-            Text(
-                "Settings", color = fg.copy(alpha = 0.7f), fontSize = 12.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenSettings() }.padding(horizontal = 8.dp, vertical = 6.dp)
-            )
-            Box(
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable { onClose() },
-                contentAlignment = Alignment.Center
-            ) { Icon(Icons.Outlined.Close, contentDescription = "Close", tint = fg, modifier = Modifier.size(18.dp)) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onOpenSettings() },
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Outlined.Settings, contentDescription = "Translator settings", tint = fg.copy(alpha = 0.8f), modifier = Modifier.size(20.dp)) }
+                Box(
+                    modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onClose() },
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Outlined.Close, contentDescription = "Close", tint = fg, modifier = Modifier.size(20.dp)) }
+            }
         }
 
         if (picking != null) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
             ) {
                 TranslatorLanguage.values().forEach { lang ->
                     val selected = (if (picking == "source") source else target) == lang
@@ -198,7 +206,7 @@ fun TranslatorBar(
             if (translated.isNotEmpty()) {
                 Box(
                     modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF4F7CFF))
-                        .clickable { onInsert(original, translated); translated = ""; original = "" },
+                        .clickable { justInserted = true; onInsert(original, translated); translated = ""; original = "" },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Filled.Check, contentDescription = "Insert translation", tint = Color.White, modifier = Modifier.size(22.dp)) }
             }

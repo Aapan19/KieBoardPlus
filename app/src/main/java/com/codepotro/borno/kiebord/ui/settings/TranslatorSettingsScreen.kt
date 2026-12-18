@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +46,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.feature.ime.translate.API_KEY_INFOS
+import com.codepotro.borno.feature.ime.translate.ApiKeyInfo
 import com.codepotro.borno.feature.ime.translate.MlKitTranslator
+import com.codepotro.borno.feature.ime.translate.OnlineTranslators
+import com.codepotro.borno.feature.ime.translate.TranslationStyle
 import com.codepotro.borno.feature.ime.translate.TranslationManager
 import com.codepotro.borno.feature.ime.translate.TranslatorEngine
 import com.codepotro.borno.feature.ime.translate.TranslatorLanguage
@@ -92,6 +96,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     var engine by remember { mutableStateOf(settings.engine) }
     var source by remember { mutableStateOf(settings.source) }
     var target by remember { mutableStateOf(settings.target) }
+    var style by remember { mutableStateOf(settings.style) }
     var picking by remember { mutableStateOf<String?>(null) }
     val packs = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
     var lastError by remember { mutableStateOf("") }
@@ -142,6 +147,20 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(onClick = onOpenApi, modifier = Modifier.fillMaxWidth()) { Text("Add / verify API keys") }
+        }
+
+        SettingsBox {
+            SectionTitle("Translation style", "Followed by the online AI engines (Gemini, Groq, ChatGPT, Grok). ML Kit and Google Translate ignore it.")
+            TranslationStyle.values().forEach { st ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { style = st; settings.style = st }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = style == st, onClick = null)
+                    Spacer(Modifier.width(10.dp))
+                    Text(st.label, color = colors.textPrimary, fontSize = 15.sp)
+                }
+            }
         }
 
         SettingsBox {
@@ -230,61 +249,189 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
 
 @Composable
 fun ApiSettingsScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
     val colors = LocalSettingsColors.current
-    val settings = remember { TranslatorSettings.get(context) }
-    val scope = rememberCoroutineScope()
+    val settings = remember { TranslatorSettings.get(LocalContext.current) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            "Keys stay on your phone. A key is sent only to the engine it belongs to when translating.",
+            "Keys stay on your phone. A key is sent only to the engine it belongs to when translating. " +
+                "You can add more than one key per engine; if one runs out of quota, the next one is used.",
             color = colors.textSecondary, fontSize = 13.sp
         )
-        API_KEY_INFOS.forEach { info ->
-            var key by remember { mutableStateOf(settings.apiKey(info.engine)) }
-            var status by remember { mutableStateOf(if (settings.isVerified(info.engine)) "✓ Verified" else "") }
-            var busy by remember { mutableStateOf(false) }
-            SettingsBox {
-                SectionTitle(info.title, info.note)
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it; settings.setApiKey(info.engine, it); status = "" },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("API key") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        API_KEY_INFOS.forEach { info -> ApiEngineCard(info, settings) }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ApiEngineCard(info: ApiKeyInfo, settings: TranslatorSettings) {
+    val context = LocalContext.current
+    val colors = LocalSettingsColors.current
+    val scope = rememberCoroutineScope()
+    val engine = info.engine
+    val isAi = engine in TranslatorEngine.aiEngines
+
+    val keys = remember {
+        mutableStateListOf<String>().apply { addAll(settings.apiKeys(engine)); if (isEmpty()) add("") }
+    }
+    val statuses = remember {
+        mutableStateListOf<String>().apply {
+            keys.forEach { add(if (it.isNotBlank() && settings.isVerified(engine, it)) "✓ Verified" else "") }
+        }
+    }
+    var busyIndex by remember { mutableStateOf(-1) }
+    var model by remember { mutableStateOf(settings.model(engine)) }
+    var pickModel by remember { mutableStateOf(false) }
+
+    SettingsBox {
+        SectionTitle(info.title, info.note)
+        keys.forEachIndexed { index, k ->
+            if (index > 0) Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = k,
+                onValueChange = { v ->
+                    keys[index] = v
+                    statuses[index] = ""
+                    settings.setApiKeys(engine, keys.toList())
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(if (keys.size > 1) "API key ${index + 1}" else "API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (index == 0) {
                     OutlinedButton(onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.keyPageUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     }) { Text("Get API key") }
-                    Button(enabled = key.isNotBlank() && !busy, onClick = {
-                        busy = true; status = "Verifying…"
-                        scope.launch {
-                            val r = TranslationManager.verifyKey(info.engine, key.trim())
-                            busy = false
-                            if (r.isSuccess) { settings.setVerified(info.engine, true); status = "✓ Verified" }
-                            else {
-                                settings.setVerified(info.engine, false)
-                                val e = r.exceptionOrNull()
-                                status = "✗ Failed: " + (e?.javaClass?.simpleName ?: "") + ": " + (e?.message ?: "")
-                            }
-                        }
-                    }) { Text("Verify") }
                 }
-                if (status.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(status, color = colors.textSecondary, fontSize = 13.sp)
+                Button(enabled = k.isNotBlank() && busyIndex == -1, onClick = {
+                    val value = k.trim()
+                    busyIndex = index
+                    statuses[index] = "Verifying…"
+                    scope.launch {
+                        val r = TranslationManager.verifyKey(engine, value, settings.model(engine))
+                        busyIndex = -1
+                        val msg = if (r.isSuccess) {
+                            settings.setVerified(engine, value, true)
+                            "✓ Verified"
+                        } else {
+                            settings.setVerified(engine, value, false)
+                            val e = r.exceptionOrNull()
+                            "✗ Failed: " + (e?.message ?: e?.javaClass?.simpleName ?: "")
+                        }
+                        if (index < statuses.size) statuses[index] = msg
+                    }
+                }) { Text("Verify") }
+                if (keys.size > 1) {
+                    TextButton(onClick = {
+                        keys.removeAt(index)
+                        statuses.removeAt(index)
+                        settings.setApiKeys(engine, keys.toList())
+                    }) { Text("Remove") }
                 }
             }
+            if (statuses[index].isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(statuses[index], color = colors.textSecondary, fontSize = 13.sp)
+            }
         }
-        Spacer(Modifier.height(24.dp))
+        if (statuses.lastOrNull() == "✓ Verified" && keys.size < 5) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { keys.add(""); statuses.add("") }) { Text("+ Add another key") }
+        }
+        if (isAi) {
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = colors.divider)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Model", color = colors.textSecondary, fontSize = 12.sp)
+                    Text(
+                        model + if (settings.isCustomModel(engine)) "" else "  (default)",
+                        color = colors.textPrimary, fontSize = 15.sp
+                    )
+                }
+                OutlinedButton(onClick = { pickModel = true }) { Text("Change") }
+            }
+        }
     }
+
+    if (pickModel) {
+        ModelPickerDialog(
+            engine = engine,
+            firstKey = keys.firstOrNull { it.isNotBlank() }.orEmpty(),
+            current = model,
+            onPick = { chosen ->
+                settings.setModel(engine, if (chosen == OnlineTranslators.defaultModel(engine)) null else chosen)
+                model = settings.model(engine)
+                pickModel = false
+            },
+            onDismiss = { pickModel = false }
+        )
+    }
+}
+
+@Composable
+private fun ModelPickerDialog(
+    engine: TranslatorEngine,
+    firstKey: String,
+    current: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var options by remember { mutableStateOf(OnlineTranslators.suggestedModels(engine)) }
+    var note by remember { mutableStateOf("") }
+    var fetching by remember { mutableStateOf(false) }
+    var custom by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        title = { Text("Choose model") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Button(enabled = firstKey.isNotBlank() && !fetching, onClick = {
+                    fetching = true; note = "Fetching…"
+                    scope.launch {
+                        val r = TranslationManager.fetchModels(engine, firstKey)
+                        fetching = false
+                        val list = r.getOrNull()
+                        if (!list.isNullOrEmpty()) { options = list; note = "${list.size} models available for your key" }
+                        else note = "Could not fetch: " + (r.exceptionOrNull()?.message ?: "empty list")
+                    }
+                }) { Text("Fetch available models") }
+                if (firstKey.isBlank()) Text("Add a key first to fetch the live list.", fontSize = 12.sp)
+                if (note.isNotEmpty()) Text(note, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                options.forEach { m ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(m) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = m == current, onClick = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            m + if (m == OnlineTranslators.defaultModel(engine)) "  (default)" else "",
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = custom, onValueChange = { custom = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Or type a model name") }
+                )
+                TextButton(enabled = custom.isNotBlank(), onClick = { onPick(custom.trim()) }) { Text("Use this name") }
+            }
+        }
+    )
 }

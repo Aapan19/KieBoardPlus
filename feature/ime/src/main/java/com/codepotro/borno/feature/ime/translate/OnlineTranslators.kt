@@ -14,99 +14,132 @@ class TranslationException(message: String, val kind: Kind = Kind.OTHER) : Excep
 object OnlineTranslators {
     private const val TIMEOUT_MS = 15_000
 
-    fun translate(engine: TranslatorEngine, key: String, text: String, from: TranslatorLanguage, to: TranslatorLanguage): String =
-        when (engine) {
-            TranslatorEngine.GOOGLE -> google(key, text, from, to)
-            TranslatorEngine.GEMINI -> gemini(key, text, from, to)
-            TranslatorEngine.CHATGPT -> chatWithFallback("https://api.openai.com/v1", "gpt-4o-mini", Regex("^gpt-[0-9.]+(-mini)?$"), key, text, from, to)
-            TranslatorEngine.GROK -> chatWithFallback("https://api.x.ai/v1", "grok-3-mini", Regex("^grok-[0-9.]+(-mini)?(-fast)?$"), key, text, from, to)
-            else -> throw TranslationException("Not an online engine")
-        }
+    private const val OPENAI_BASE = "https://api.openai.com/v1"
+    private const val GROQ_BASE = "https://api.groq.com/openai/v1"
+    private const val XAI_BASE = "https://api.x.ai/v1"
+    private const val GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
-    /** A tiny real request, used by the "যাচাই করুন" button. Throws on failure. */
-    fun verify(engine: TranslatorEngine, key: String) {
-        val out = translate(engine, key, "Hello", TranslatorLanguage.ENGLISH, TranslatorLanguage.BANGLA)
+    fun defaultModel(engine: TranslatorEngine): String = when (engine) {
+        TranslatorEngine.GEMINI -> "gemini-flash-latest"
+        TranslatorEngine.GROQ -> "openai/gpt-oss-20b"
+        TranslatorEngine.CHATGPT -> "gpt-4o-mini"
+        TranslatorEngine.GROK -> "grok-3-mini"
+        else -> ""
+    }
+
+    /** A few good starting choices. "Fetch" in the settings screen asks the engine for its real, current list. */
+    fun suggestedModels(engine: TranslatorEngine): List<String> = when (engine) {
+        TranslatorEngine.GEMINI -> listOf("gemini-flash-latest", "gemini-flash-lite-latest")
+        TranslatorEngine.GROQ -> listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+        TranslatorEngine.CHATGPT -> listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o")
+        TranslatorEngine.GROK -> listOf("grok-3-mini", "grok-3")
+        else -> emptyList()
+    }
+
+    private fun chatBase(engine: TranslatorEngine) = when (engine) {
+        TranslatorEngine.GROQ -> GROQ_BASE
+        TranslatorEngine.GROK -> XAI_BASE
+        else -> OPENAI_BASE
+    }
+
+    fun translate(
+        engine: TranslatorEngine, key: String, text: String,
+        from: TranslatorLanguage, to: TranslatorLanguage,
+        model: String = defaultModel(engine), style: TranslationStyle = TranslationStyle.NATURAL
+    ): String = when (engine) {
+        TranslatorEngine.GOOGLE -> google(key, text, from, to)
+        TranslatorEngine.GEMINI -> gemini(key, text, from, to, model, style)
+        TranslatorEngine.CHATGPT, TranslatorEngine.GROQ, TranslatorEngine.GROK -> chat(engine, key, text, from, to, model, style)
+        else -> throw TranslationException("Not an online engine")
+    }
+
+    /** A tiny real request, used by the "Verify" button. Throws on failure. */
+    fun verify(engine: TranslatorEngine, key: String, model: String = defaultModel(engine)) {
+        val out = translate(engine, key, "Hello", TranslatorLanguage.ENGLISH, TranslatorLanguage.BANGLA, model)
         if (out.isBlank()) throw TranslationException("Empty reply")
     }
 
-    fun prompt(text: String, from: TranslatorLanguage, to: TranslatorLanguage): String =
+    /** Asks the engine which models this key can use. Blocking. */
+    fun listModels(engine: TranslatorEngine, key: String): List<String> {
+        if (engine == TranslatorEngine.GEMINI) {
+            val reply = get("$GEMINI_BASE/models?pageSize=200", mapOf("x-goog-api-key" to key))
+            val models = JSONObject(reply).optJSONArray("models") ?: return emptyList()
+            val out = ArrayList<String>()
+            for (i in 0 until models.length()) {
+                val m = models.getJSONObject(i)
+                if ("generateContent" !in m.optJSONArray("supportedGenerationMethods")?.toString().orEmpty()) continue
+                val name = m.getString("name").removePrefix("models/")
+                if (name.startsWith("gemini-")) out.add(name)
+            }
+            return out.sortedDescending()
+        }
+        val reply = get(chatBase(engine) + "/models", mapOf("Authorization" to "Bearer $key"))
+        val data = JSONObject(reply).optJSONArray("data") ?: return emptyList()
+        val skip = listOf("whisper", "tts", "embed", "moderation", "guard", "image", "audio", "dall", "realtime", "transcribe")
+        val out = ArrayList<String>()
+        for (i in 0 until data.length()) {
+            val id = data.getJSONObject(i).getString("id")
+            if (skip.none { it in id.lowercase() }) out.add(id)
+        }
+        return out.sorted()
+    }
+
+    fun prompt(text: String, from: TranslatorLanguage, to: TranslatorLanguage, style: TranslationStyle = TranslationStyle.NATURAL): String =
         "Translate the following text from ${from.englishName} to ${to.englishName}. " +
             "Reply with only the translation, nothing else. " +
             (if (to == TranslatorLanguage.BANGLA) "Use Bangladeshi standard Bangla (not West Bengal/Kolkata style). " else "") +
+            (if (style.instruction.isNotEmpty()) style.instruction + " " else "") +
             "Text:\n" + text
 
     private fun google(key: String, text: String, from: TranslatorLanguage, to: TranslatorLanguage): String {
-        val body = JSONObject()
-            .put("q", text).put("source", from.code).put("target", to.code).put("format", "text")
+        val body = JSONObject().put("q", text).put("source", from.code).put("target", to.code).put("format", "text")
         val reply = post("https://translation.googleapis.com/language/translate/v2?key=" + URLEncoder.encode(key, "UTF-8"), body.toString(), emptyMap())
         val translated = JSONObject(reply).getJSONObject("data").getJSONArray("translations").getJSONObject(0).getString("translatedText")
         return unescapeHtml(translated)
     }
 
-    private fun gemini(key: String, text: String, from: TranslatorLanguage, to: TranslatorLanguage): String {
+    @Volatile private var autoGeminiModel: String? = null
+
+    private fun gemini(key: String, text: String, from: TranslatorLanguage, to: TranslatorLanguage, model: String, style: TranslationStyle): String {
         val body = JSONObject().put(
             "contents",
-            JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt(text, from, to)))))
-        )
+            JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt(text, from, to, style)))))
+        ).toString()
+        val isDefault = model == defaultModel(TranslatorEngine.GEMINI)
         val reply = try {
-            postGemini(geminiModel ?: "gemini-flash-latest", body.toString(), key)
+            postGemini(if (isDefault) (autoGeminiModel ?: model) else model, body, key)
         } catch (e: TranslationException) {
-            // The model name may have been retired. Ask the API which Flash model exists now and retry once.
-            if (!e.message.orEmpty().startsWith("HTTP 404")) throw e
-            val model = pickGeminiModel(key) ?: throw e
-            geminiModel = model
-            postGemini(model, body.toString(), key)
+            // The default model name may have been retired. Ask which Flash model exists now and retry once.
+            if (!isDefault || !e.message.orEmpty().startsWith("HTTP 404")) throw e
+            val picked = pickGeminiFlash(key) ?: throw e
+            autoGeminiModel = picked
+            postGemini(picked, body, key)
         }
         return JSONObject(reply).getJSONArray("candidates").getJSONObject(0)
             .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
     }
 
-    @Volatile private var geminiModel: String? = null
-    private val chatModels = HashMap<String, String>()
-
     private fun postGemini(model: String, json: String, key: String): String =
-        post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", json, mapOf("x-goog-api-key" to key))
+        post("$GEMINI_BASE/models/$model:generateContent", json, mapOf("x-goog-api-key" to key))
 
-    /** Picks a current stable Flash model that can generate text, e.g. "gemini-3.8-flash". */
-    private fun pickGeminiModel(key: String): String? {
-        val reply = get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", mapOf("x-goog-api-key" to key))
-        val models = JSONObject(reply).optJSONArray("models") ?: return null
-        val names = ArrayList<String>()
-        for (i in 0 until models.length()) {
-            val m = models.getJSONObject(i)
-            val methods = m.optJSONArray("supportedGenerationMethods")?.toString().orEmpty()
-            if ("generateContent" !in methods) continue
-            names.add(m.getString("name").removePrefix("models/"))
-        }
+    private fun pickGeminiFlash(key: String): String? {
         val bad = listOf("lite", "image", "tts", "live", "audio", "exp", "preview", "thinking", "latest", "vision", "robotics", "computer")
-        return names.filter { it.startsWith("gemini-") && "flash" in it && bad.none { b -> b in it } }
+        return listModels(TranslatorEngine.GEMINI, key)
+            .filter { "flash" in it && bad.none { b -> b in it } }
             .maxWithOrNull(compareBy({ versionOf(it) }, { it }))
     }
 
     internal fun versionOf(name: String): Double =
         Regex("gemini-([0-9]+(?:\\.[0-9]+)?)").find(name)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
 
-    private fun chatWithFallback(base: String, defaultModel: String, pattern: Regex, key: String, text: String, from: TranslatorLanguage, to: TranslatorLanguage): String {
-        val model = synchronized(chatModels) { chatModels[base] } ?: defaultModel
-        return try {
-            chat("$base/chat/completions", model, key, text, from, to)
-        } catch (e: TranslationException) {
-            val msg = e.message.orEmpty()
-            if (!(msg.startsWith("HTTP 404") || (msg.startsWith("HTTP 400") && msg.contains("model", true)))) throw e
-            val ids = JSONObject(get("$base/models", mapOf("Authorization" to "Bearer $key"))).optJSONArray("data")
-            val candidates = ArrayList<String>()
-            if (ids != null) for (i in 0 until ids.length()) candidates.add(ids.getJSONObject(i).getString("id"))
-            val picked = candidates.filter { pattern.matches(it) }.sortedDescending().firstOrNull() ?: throw e
-            synchronized(chatModels) { chatModels[base] = picked }
-            chat("$base/chat/completions", picked, key, text, from, to)
-        }
-    }
-
-    private fun chat(url: String, model: String, key: String, text: String, from: TranslatorLanguage, to: TranslatorLanguage): String {
+    private fun chat(
+        engine: TranslatorEngine, key: String, text: String,
+        from: TranslatorLanguage, to: TranslatorLanguage, model: String, style: TranslationStyle
+    ): String {
         val body = JSONObject().put("model", model).put(
-            "messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt(text, from, to)))
+            "messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt(text, from, to, style)))
         )
-        val reply = post(url, body.toString(), mapOf("Authorization" to "Bearer $key"))
+        val reply = post(chatBase(engine) + "/chat/completions", body.toString(), mapOf("Authorization" to "Bearer $key"))
         return JSONObject(reply).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
     }
 

@@ -320,6 +320,7 @@ class KiebordService : InputMethodService() {
     private var selectionAnchor: Int? = null
     private var selectionCursor: Int? = null
     private var inputSessionId by mutableIntStateOf(0)
+    private var translatorResetTick by mutableIntStateOf(0)
     private var resetPanelsOnNextShow = false
     private var lastDeletedBatchState by mutableStateOf<String?>(null)
     private var isBornoEasyKarMode by mutableStateOf(false)
@@ -907,6 +908,7 @@ class KiebordService : InputMethodService() {
                         }
                     },
                     onOpenTranslatorSettings = ::openTranslatorSettings,
+                    translatorResetTick = translatorResetTick,
                     onPasteImage = ::pasteClipImage,
                     onRequestImageAccess = ::requestClipboardImageAccess,
                     lastDeletedBatch = lastDeletedBatchState,
@@ -1115,6 +1117,7 @@ class KiebordService : InputMethodService() {
         finishComposing()
         lastDeletedBatchState = null
         resetPanelsOnNextShow = true
+        translatorResetTick++
         super.onWindowHidden()
         serviceScope.launch(Dispatchers.IO) { LearnedWordsAutoBackup.backupIfDue(applicationContext) }
         navBarInsetBottomPx = 0

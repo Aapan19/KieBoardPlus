@@ -217,6 +217,7 @@ fun KeyboardRootView(
     isTranslatorBlocked: () -> Boolean = { false },
     onInsertTranslation: (String, String) -> Unit = { _, _ -> },
     onOpenTranslatorSettings: () -> Unit = {},
+    translatorResetTick: Int = 0,
     onRequestImageAccess: () -> Unit = {},
     onOpenClipboardSettings: () -> Unit = {},
     lastDeletedBatch: String? = null,
@@ -1030,6 +1031,8 @@ fun KeyboardRootView(
     val activeRootHeight = if (isResizerOpen) maxOf(committedTotalHeight, resizerEnvelopeHeight) else committedTotalHeight
 
     var isTranslatorOpen by remember { mutableStateOf(false) }
+    // The keyboard was hidden or reopened: the translator bar must not stay open.
+    androidx.compose.runtime.LaunchedEffect(translatorResetTick) { isTranslatorOpen = false }
 
     val handleToolbarAction: (ToolbarAction) -> Unit = { action ->
         when (action) {

@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 /**
  * Stores the translator choices and API keys on the phone only (private app storage).
- * Keys are never logged and never leave the phone except in the request to the engine the person chose.
+ * Keys are never logged and never leave the phone except in the request to the engine they belong to.
  */
 class TranslatorSettings private constructor(private val prefs: SharedPreferences) {
 
@@ -21,18 +21,41 @@ class TranslatorSettings private constructor(private val prefs: SharedPreference
         get() = TranslatorLanguage.fromCode(prefs.getString(KEY_TARGET, null), TranslatorLanguage.ENGLISH)
         set(value) = prefs.edit().putString(KEY_TARGET, value.code).apply()
 
-    fun apiKey(engine: TranslatorEngine): String = prefs.getString(KEY_PREFIX + engine.id, "").orEmpty()
+    var style: TranslationStyle
+        get() = TranslationStyle.fromId(prefs.getString(KEY_STYLE, null))
+        set(value) = prefs.edit().putString(KEY_STYLE, value.id).apply()
 
-    fun setApiKey(engine: TranslatorEngine, key: String) {
-        prefs.edit().putString(KEY_PREFIX + engine.id, key.trim()).remove(VERIFIED_PREFIX + engine.id).apply()
+    /** All keys the person added for an engine, in order. Translation tries them one after another. */
+    fun apiKeys(engine: TranslatorEngine): List<String> =
+        prefs.getString(KEY_PREFIX + engine.id, "").orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun setApiKeys(engine: TranslatorEngine, keys: List<String>) {
+        prefs.edit().putString(KEY_PREFIX + engine.id, keys.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")).apply()
     }
 
-    fun hasKey(engine: TranslatorEngine): Boolean = apiKey(engine).isNotBlank()
+    fun hasKey(engine: TranslatorEngine): Boolean = apiKeys(engine).isNotEmpty()
 
-    fun isVerified(engine: TranslatorEngine): Boolean = prefs.getBoolean(VERIFIED_PREFIX + engine.id, false)
+    private fun verifyTag(engine: TranslatorEngine, key: String) = engine.id + ":" + key.trim().hashCode()
 
-    fun setVerified(engine: TranslatorEngine, verified: Boolean) {
-        prefs.edit().putBoolean(VERIFIED_PREFIX + engine.id, verified).apply()
+    fun isVerified(engine: TranslatorEngine, key: String): Boolean =
+        prefs.getStringSet(KEY_VERIFIED, emptySet())?.contains(verifyTag(engine, key)) == true
+
+    fun setVerified(engine: TranslatorEngine, key: String, verified: Boolean) {
+        val set = (prefs.getStringSet(KEY_VERIFIED, emptySet()) ?: emptySet()).toMutableSet()
+        if (verified) set.add(verifyTag(engine, key)) else set.remove(verifyTag(engine, key))
+        prefs.edit().putStringSet(KEY_VERIFIED, set).apply()
+    }
+
+    /** The model name used by an AI engine; the engine's default when the person did not choose one. */
+    fun model(engine: TranslatorEngine): String =
+        prefs.getString(KEY_MODEL + engine.id, null)?.takeIf { it.isNotBlank() } ?: OnlineTranslators.defaultModel(engine)
+
+    fun isCustomModel(engine: TranslatorEngine): Boolean = !prefs.getString(KEY_MODEL + engine.id, null).isNullOrBlank()
+
+    fun setModel(engine: TranslatorEngine, model: String?) {
+        prefs.edit().apply {
+            if (model.isNullOrBlank()) remove(KEY_MODEL + engine.id) else putString(KEY_MODEL + engine.id, model.trim())
+        }.apply()
     }
 
     /** True when at least one online engine has a key, which Automatic mode needs. */
@@ -42,8 +65,10 @@ class TranslatorSettings private constructor(private val prefs: SharedPreference
         private const val KEY_ENGINE = "engine"
         private const val KEY_SOURCE = "source"
         private const val KEY_TARGET = "target"
+        private const val KEY_STYLE = "style"
         private const val KEY_PREFIX = "key_"
-        private const val VERIFIED_PREFIX = "verified_"
+        private const val KEY_MODEL = "model_"
+        private const val KEY_VERIFIED = "verified_keys"
 
         @Volatile private var instance: TranslatorSettings? = null
 
