@@ -90,7 +90,8 @@ private fun SectionTitle(text: String, sub: String? = null) {
 }
 
 private fun engineEnabled(settings: TranslatorSettings, engine: TranslatorEngine): Boolean = when (engine) {
-    TranslatorEngine.ML_KIT, TranslatorEngine.MYMEMORY -> true
+    TranslatorEngine.ML_KIT -> MlKitTranslator.AVAILABLE
+    TranslatorEngine.MYMEMORY -> true
     TranslatorEngine.AUTOMATIC -> settings.anyKeyPresent()
     else -> settings.hasKey(engine)
 }
@@ -167,7 +168,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 selected = engine.label,
                 options = TranslatorEngine.values().map { e ->
                     val ok = engineEnabled(settings, e)
-                    DropdownOption(e.label, if (ok) null else "Add an API key first", ok)
+                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else "Add an API key first", ok)
                 } + DropdownOption("Bergamot (offline, open source)", "Coming in a later update", false),
                 onSelect = { index ->
                     val e = TranslatorEngine.values().getOrNull(index)
@@ -204,7 +205,11 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
             }
         }
 
-        SettingsBox {
+        if (!MlKitTranslator.AVAILABLE) {
+            SettingsBox {
+                SectionTitle("Offline translation", "This is the Lite edition: it has no offline engine, which keeps the app small. Install the Full edition to translate without internet.")
+            }
+        } else SettingsBox {
             SectionTitle("Offline language packs", "ML Kit needs a pack for each language to translate offline (about 30 MB each). English is built in.")
             if (lastError.isNotEmpty()) {
                 androidx.compose.foundation.text.selection.SelectionContainer {

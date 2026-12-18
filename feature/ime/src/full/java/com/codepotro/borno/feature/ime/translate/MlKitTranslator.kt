@@ -13,6 +13,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Offline translation through Google ML Kit, plus management of the downloadable language packs. */
 object MlKitTranslator {
+    /** True in the Full edition, which carries the offline ML Kit engine. */
+    const val AVAILABLE = true
+
     private val clients = HashMap<String, Translator>()
 
     private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->

@@ -10,7 +10,10 @@ import android.content.SharedPreferences
 class TranslatorSettings private constructor(private val prefs: SharedPreferences) {
 
     var engine: TranslatorEngine
-        get() = TranslatorEngine.fromId(prefs.getString(KEY_ENGINE, null))
+        get() = TranslatorEngine.fromId(prefs.getString(KEY_ENGINE, null)).let {
+            // The Lite edition has no offline engine, so MyMemory (free, no key) is its default.
+            if (it == TranslatorEngine.ML_KIT && !MlKitTranslator.AVAILABLE) TranslatorEngine.MYMEMORY else it
+        }
         set(value) = prefs.edit().putString(KEY_ENGINE, value.id).apply()
 
     var source: TranslatorLanguage

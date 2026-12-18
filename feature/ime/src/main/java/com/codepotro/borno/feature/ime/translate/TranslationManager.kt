@@ -42,7 +42,11 @@ object TranslationManager {
                             if (online != null) break
                         }
                     }
-                    online ?: TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT, fellBack = true)
+                    online ?: if (MlKitTranslator.AVAILABLE) {
+                        TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT, fellBack = true)
+                    } else {
+                        throw TranslationException("No online engine worked (offline or all failed)", TranslationException.Kind.NETWORK)
+                    }
                 }
                 else -> {
                     if (chosen != TranslatorEngine.MYMEMORY && !settings.hasKey(chosen)) throw TranslationException("No API key", TranslationException.Kind.BAD_KEY)
