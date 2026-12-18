@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.feature.ime.translate.API_KEY_INFOS
@@ -81,7 +82,7 @@ private fun SectionTitle(text: String, sub: String? = null) {
 }
 
 private fun engineEnabled(settings: TranslatorSettings, engine: TranslatorEngine): Boolean = when (engine) {
-    TranslatorEngine.ML_KIT -> true
+    TranslatorEngine.ML_KIT, TranslatorEngine.MYMEMORY -> true
     TranslatorEngine.AUTOMATIC -> settings.anyKeyPresent()
     else -> settings.hasKey(engine)
 }
@@ -150,7 +151,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
         }
 
         SettingsBox {
-            SectionTitle("Translation style", "Followed by the online AI engines (Gemini, Groq, ChatGPT, Grok). ML Kit and Google Translate ignore it.")
+            SectionTitle("Translation style", "Followed by the online AI engines (Gemini, Groq, OpenRouter, ChatGPT, Grok). ML Kit, Google Translate and MyMemory ignore it.")
             TranslationStyle.values().forEach { st ->
                 Row(
                     Modifier.fillMaxWidth().clickable { style = st; settings.style = st }.padding(vertical = 4.dp),
@@ -274,6 +275,7 @@ private fun ApiEngineCard(info: ApiKeyInfo, settings: TranslatorSettings) {
     val scope = rememberCoroutineScope()
     val engine = info.engine
     val isAi = engine in TranslatorEngine.aiEngines
+    val isMyMemory = engine == TranslatorEngine.MYMEMORY
 
     val keys = remember {
         mutableStateListOf<String>().apply { addAll(settings.apiKeys(engine)); if (isEmpty()) add("") }
@@ -300,9 +302,9 @@ private fun ApiEngineCard(info: ApiKeyInfo, settings: TranslatorSettings) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text(if (keys.size > 1) "API key ${index + 1}" else "API key") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                label = { Text(if (isMyMemory) "Email (optional)" else if (keys.size > 1) "API key ${index + 1}" else "API key") },
+                visualTransformation = if (isMyMemory) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = if (isMyMemory) KeyboardType.Email else KeyboardType.Password)
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -311,9 +313,9 @@ private fun ApiEngineCard(info: ApiKeyInfo, settings: TranslatorSettings) {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.keyPageUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
-                    }) { Text("Get API key") }
+                    }) { Text(if (isMyMemory) "Usage limits" else "Get API key") }
                 }
-                Button(enabled = k.isNotBlank() && busyIndex == -1, onClick = {
+                Button(enabled = (isMyMemory || k.isNotBlank()) && busyIndex == -1, onClick = {
                     val value = k.trim()
                     busyIndex = index
                     statuses[index] = "Verifying…"
@@ -344,7 +346,7 @@ private fun ApiEngineCard(info: ApiKeyInfo, settings: TranslatorSettings) {
                 Text(statuses[index], color = colors.textSecondary, fontSize = 13.sp)
             }
         }
-        if (statuses.lastOrNull() == "✓ Verified" && keys.size < 5) {
+        if (!isMyMemory && statuses.lastOrNull() == "✓ Verified" && keys.size < 5) {
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { keys.add(""); statuses.add("") }) { Text("+ Add another key") }
         }

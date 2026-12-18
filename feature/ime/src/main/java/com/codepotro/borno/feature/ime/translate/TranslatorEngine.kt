@@ -7,6 +7,8 @@ enum class TranslatorEngine(val id: String, val label: String, val needsKey: Boo
     GOOGLE("google", "Google Translate API", true),
     GEMINI("gemini", "Gemini", true),
     GROQ("groq", "Groq", true),
+    OPENROUTER("openrouter", "OpenRouter", true),
+    MYMEMORY("mymemory", "MyMemory (free, no key)", false),
     CHATGPT("chatgpt", "ChatGPT (OpenAI)", true),
     GROK("grok", "Grok (xAI)", true);
 
@@ -14,10 +16,10 @@ enum class TranslatorEngine(val id: String, val label: String, val needsKey: Boo
         fun fromId(id: String?): TranslatorEngine = values().firstOrNull { it.id == id } ?: ML_KIT
 
         /** Order matters: Automatic tries these in this order. Free-tier friendly engines first. */
-        val onlineEngines: List<TranslatorEngine> = listOf(GEMINI, GROQ, GOOGLE, CHATGPT, GROK)
+        val onlineEngines: List<TranslatorEngine> = listOf(GEMINI, GROQ, OPENROUTER, GOOGLE, CHATGPT, GROK)
 
         /** Engines that are AI chat models, so they have a model name and understand a translation style. */
-        val aiEngines: Set<TranslatorEngine> = setOf(GEMINI, GROQ, CHATGPT, GROK)
+        val aiEngines: Set<TranslatorEngine> = setOf(GEMINI, GROQ, OPENROUTER, CHATGPT, GROK)
     }
 }
 
@@ -46,6 +48,8 @@ data class ApiKeyInfo(val engine: TranslatorEngine, val title: String, val keyPa
 val API_KEY_INFOS: List<ApiKeyInfo> = listOf(
     ApiKeyInfo(TranslatorEngine.GEMINI, "Gemini", "https://aistudio.google.com/apikey", "Free key from Google AI Studio."),
     ApiKeyInfo(TranslatorEngine.GROQ, "Groq", "https://console.groq.com/keys", "Free key: log in, then Create API Key."),
+    ApiKeyInfo(TranslatorEngine.OPENROUTER, "OpenRouter", "https://openrouter.ai/keys", "Free models available (limited per minute/day). Create a key; free models need no card."),
+    ApiKeyInfo(TranslatorEngine.MYMEMORY, "MyMemory", "https://mymemory.translated.net/doc/usagelimits.php", "Free and works without any key (5,000 characters/day). Add your email below to raise it to 50,000/day."),
     ApiKeyInfo(TranslatorEngine.GOOGLE, "Google Translate API", "https://console.cloud.google.com/apis/library/translate.googleapis.com", "Paid: Google Cloud billing must be enabled."),
     ApiKeyInfo(TranslatorEngine.CHATGPT, "ChatGPT (OpenAI)", "https://platform.openai.com/api-keys", "Paid: API credits are separate from a ChatGPT subscription."),
     ApiKeyInfo(TranslatorEngine.GROK, "Grok (xAI)", "https://console.x.ai", "Paid: needs credits in the xAI console.")

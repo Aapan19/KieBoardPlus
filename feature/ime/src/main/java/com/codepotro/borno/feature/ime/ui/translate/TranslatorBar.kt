@@ -223,6 +223,7 @@ fun TranslatorBar(
 private fun engineName(settings: TranslatorSettings, engine: TranslatorEngine): String = when (engine) {
     TranslatorEngine.ML_KIT -> "ML Kit (offline)"
     TranslatorEngine.GOOGLE -> "Google Translate"
+    TranslatorEngine.MYMEMORY -> "MyMemory (free)"
     TranslatorEngine.AUTOMATIC -> "Automatic"
     else -> engine.label.substringBefore(" (") + " · " + settings.model(engine)
 }

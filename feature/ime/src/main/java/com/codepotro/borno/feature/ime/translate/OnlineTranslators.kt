@@ -16,12 +16,14 @@ object OnlineTranslators {
 
     private const val OPENAI_BASE = "https://api.openai.com/v1"
     private const val GROQ_BASE = "https://api.groq.com/openai/v1"
+    private const val OPENROUTER_BASE = "https://openrouter.ai/api/v1"
     private const val XAI_BASE = "https://api.x.ai/v1"
     private const val GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
     fun defaultModel(engine: TranslatorEngine): String = when (engine) {
         TranslatorEngine.GEMINI -> "gemini-flash-latest"
         TranslatorEngine.GROQ -> "openai/gpt-oss-20b"
+        TranslatorEngine.OPENROUTER -> "openrouter/free"
         TranslatorEngine.CHATGPT -> "gpt-4o-mini"
         TranslatorEngine.GROK -> "grok-3-mini"
         else -> ""
@@ -33,11 +35,13 @@ object OnlineTranslators {
         TranslatorEngine.GROQ -> listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant")
         TranslatorEngine.CHATGPT -> listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o")
         TranslatorEngine.GROK -> listOf("grok-3-mini", "grok-3")
+        TranslatorEngine.OPENROUTER -> listOf("openrouter/free")
         else -> emptyList()
     }
 
     private fun chatBase(engine: TranslatorEngine) = when (engine) {
         TranslatorEngine.GROQ -> GROQ_BASE
+        TranslatorEngine.OPENROUTER -> OPENROUTER_BASE
         TranslatorEngine.GROK -> XAI_BASE
         else -> OPENAI_BASE
     }
@@ -49,7 +53,8 @@ object OnlineTranslators {
     ): String = when (engine) {
         TranslatorEngine.GOOGLE -> google(key, text, from, to)
         TranslatorEngine.GEMINI -> gemini(key, text, from, to, model, style)
-        TranslatorEngine.CHATGPT, TranslatorEngine.GROQ, TranslatorEngine.GROK -> chat(engine, key, text, from, to, model, style)
+        TranslatorEngine.MYMEMORY -> myMemory(key, text, from, to)
+        TranslatorEngine.CHATGPT, TranslatorEngine.GROQ, TranslatorEngine.GROK, TranslatorEngine.OPENROUTER -> chat(engine, key, text, from, to, model, style)
         else -> throw TranslationException("Not an online engine")
     }
 
@@ -73,6 +78,7 @@ object OnlineTranslators {
             }
             return out.sortedDescending()
         }
+        if (engine !in TranslatorEngine.aiEngines) return emptyList()
         val reply = get(chatBase(engine) + "/models", mapOf("Authorization" to "Bearer $key"))
         val data = JSONObject(reply).optJSONArray("data") ?: return emptyList()
         val skip = listOf("whisper", "tts", "embed", "moderation", "guard", "image", "audio", "dall", "realtime", "transcribe")
@@ -81,7 +87,8 @@ object OnlineTranslators {
             val id = data.getJSONObject(i).getString("id")
             if (skip.none { it in id.lowercase() }) out.add(id)
         }
-        return out.sorted()
+        // OpenRouter lists hundreds of models; show the free ones first.
+        return if (engine == TranslatorEngine.OPENROUTER) out.sortedWith(compareBy({ !it.endsWith(":free") }, { it })) else out.sorted()
     }
 
     fun prompt(text: String, from: TranslatorLanguage, to: TranslatorLanguage, style: TranslationStyle = TranslationStyle.NATURAL): String =
@@ -96,6 +103,41 @@ object OnlineTranslators {
         val reply = post("https://translation.googleapis.com/language/translate/v2?key=" + URLEncoder.encode(key, "UTF-8"), body.toString(), emptyMap())
         val translated = JSONObject(reply).getJSONObject("data").getJSONArray("translations").getJSONObject(0).getString("translatedText")
         return unescapeHtml(translated)
+    }
+
+    /** MyMemory: free, no key. [email] is optional and only raises the daily limit. Text is sent in pieces of up to 450 characters. */
+    private fun myMemory(email: String, text: String, from: TranslatorLanguage, to: TranslatorLanguage): String {
+        fun code(l: TranslatorLanguage) = if (l == TranslatorLanguage.CHINESE) "zh-CN" else l.code
+        val pieces = splitForMyMemory(text, 450)
+        val out = StringBuilder()
+        for (piece in pieces) {
+            val url = "https://api.mymemory.translated.net/get?q=" + URLEncoder.encode(piece, "UTF-8") +
+                "&langpair=" + URLEncoder.encode(code(from) + "|" + code(to), "UTF-8") +
+                (if (email.contains("@")) "&de=" + URLEncoder.encode(email.trim(), "UTF-8") else "")
+            val json = JSONObject(get(url, emptyMap()))
+            val status = json.optString("responseStatus", "200").toIntOrNull() ?: 200
+            val translated = json.optJSONObject("responseData")?.optString("translatedText").orEmpty()
+            if (status == 429 || translated.startsWith("MYMEMORY WARNING", ignoreCase = true)) {
+                throw TranslationException("MyMemory daily limit reached", TranslationException.Kind.QUOTA)
+            }
+            if (status != 200) throw TranslationException("MyMemory error $status " + json.optString("responseDetails"))
+            out.append(unescapeHtml(translated))
+        }
+        return out.toString().trim()
+    }
+
+    internal fun splitForMyMemory(text: String, max: Int): List<String> {
+        val result = ArrayList<String>()
+        var rest = text
+        while (rest.length > max) {
+            var cut = rest.lastIndexOfAny(charArrayOf('.', '!', '?', '\n', '\u0964'), max - 1)
+            if (cut < max / 3) cut = rest.lastIndexOf(' ', max - 1)
+            if (cut < max / 3) cut = max - 1
+            result.add(rest.substring(0, cut + 1))
+            rest = rest.substring(cut + 1)
+        }
+        if (rest.isNotEmpty()) result.add(rest)
+        return result
     }
 
     @Volatile private var autoGeminiModel: String? = null
@@ -139,7 +181,11 @@ object OnlineTranslators {
         val body = JSONObject().put("model", model).put(
             "messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt(text, from, to, style)))
         )
-        val reply = post(chatBase(engine) + "/chat/completions", body.toString(), mapOf("Authorization" to "Bearer $key"))
+        val headers = HashMap<String, String>().apply {
+            put("Authorization", "Bearer $key")
+            if (engine == TranslatorEngine.OPENROUTER) { put("HTTP-Referer", "https://github.com/Aapan19/KieBoardPlus"); put("X-Title", "KieBoard+") }
+        }
+        val reply = post(chatBase(engine) + "/chat/completions", body.toString(), headers)
         return JSONObject(reply).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
     }
 

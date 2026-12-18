@@ -39,7 +39,7 @@ object TranslationManager {
                     online ?: TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT, fellBack = true)
                 }
                 else -> {
-                    if (!settings.hasKey(chosen)) throw TranslationException("No API key", TranslationException.Kind.BAD_KEY)
+                    if (chosen != TranslatorEngine.MYMEMORY && !settings.hasKey(chosen)) throw TranslationException("No API key", TranslationException.Kind.BAD_KEY)
                     viaEngine(settings, chosen, text, from, to)
                 }
             }
@@ -49,7 +49,9 @@ object TranslationManager {
     /** Tries every key the person added for this engine, one after another, until one works. */
     private fun viaEngine(settings: TranslatorSettings, engine: TranslatorEngine, text: String, from: TranslatorLanguage, to: TranslatorLanguage): TranslationResult {
         var last: TranslationException? = null
-        for (key in settings.apiKeys(engine)) {
+        // MyMemory needs no key; its single saved value is only an optional email.
+        val keys = if (engine == TranslatorEngine.MYMEMORY) listOf(settings.apiKeys(engine).firstOrNull().orEmpty()) else settings.apiKeys(engine)
+        for (key in keys) {
             try {
                 val out = OnlineTranslators.translate(engine, key, text, from, to, settings.model(engine), settings.style)
                 return TranslationResult(out, engine)
