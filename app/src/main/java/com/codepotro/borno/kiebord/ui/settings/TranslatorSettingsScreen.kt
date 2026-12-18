@@ -250,7 +250,8 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
 @Composable
 fun ApiSettingsScreen(onBack: () -> Unit) {
     val colors = LocalSettingsColors.current
-    val settings = remember { TranslatorSettings.get(LocalContext.current) }
+    val appContext = LocalContext.current
+    val settings = remember { TranslatorSettings.get(appContext) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
