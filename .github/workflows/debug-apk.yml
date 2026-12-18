@@ -8,6 +8,7 @@ on:
       - feature/borno-plus-phonetic-candidates
       - feature/word-backup
       - feature/clipboard-plus
+      - feature/translator
   workflow_dispatch:
 
 permissions:
