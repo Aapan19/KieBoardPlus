@@ -9,6 +9,7 @@ on:
       - feature/word-backup
       - feature/clipboard-plus
       - feature/translator
+      - feature/size-reduction
   workflow_dispatch:
 
 permissions:

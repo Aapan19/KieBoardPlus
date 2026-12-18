@@ -73,6 +73,27 @@ jobs:
         run: |
           ./gradlew assembleRelease --no-daemon
 
+      - name: Report what takes space inside the APK
+        run: |
+          python3 - <<'PY'
+          import zipfile, glob, collections
+          for apk in sorted(glob.glob("app/build/outputs/apk/release/app-*-release.apk")):
+              z = zipfile.ZipFile(apk)
+              infos = z.infolist()
+              total = sum(i.compress_size for i in infos)
+              print("=== %s  file=%d bytes  entries=%d" % (apk, __import__("os").path.getsize(apk), len(infos)))
+              groups = collections.Counter()
+              for i in infos:
+                  top = i.filename.split("/")[0]
+                  if top == "lib": top = "lib/" + i.filename.split("/")[1]
+                  groups[top] += i.compress_size
+              for k, v in groups.most_common(12):
+                  print("  group %-28s %9.2f MB" % (k, v/1048576))
+              print("  -- biggest 25 entries (compressed MB):")
+              for i in sorted(infos, key=lambda i: -i.compress_size)[:25]:
+                  print("  %7.2f  %s" % (i.compress_size/1048576, i.filename))
+          PY
+
       - name: Rename APK with Version Tag
         run: |
           VERSION="${GITHUB_REF_NAME:-$GITHUB_SHA}"
