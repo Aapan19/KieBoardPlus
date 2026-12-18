@@ -213,6 +213,10 @@ fun KeyboardRootView(
     clipboardManager: SandboxedClipboardManager? = null,
     onPasteClip: (String) -> Unit = {},
     onPasteImage: (ClipboardEntry) -> Unit = {},
+    readTranslatorText: () -> String = { "" },
+    isTranslatorBlocked: () -> Boolean = { false },
+    onInsertTranslation: (String, String) -> Unit = { _, _ -> },
+    onOpenTranslatorSettings: () -> Unit = {},
     onRequestImageAccess: () -> Unit = {},
     onOpenClipboardSettings: () -> Unit = {},
     lastDeletedBatch: String? = null,
@@ -1025,6 +1029,8 @@ fun KeyboardRootView(
     }
     val activeRootHeight = if (isResizerOpen) maxOf(committedTotalHeight, resizerEnvelopeHeight) else committedTotalHeight
 
+    var isTranslatorOpen by remember { mutableStateOf(false) }
+
     val handleToolbarAction: (ToolbarAction) -> Unit = { action ->
         when (action) {
             ToolbarAction.TEXT_EDIT -> {
@@ -1173,6 +1179,11 @@ fun KeyboardRootView(
                 showEmojiRow = !showEmojiRow
                 onEmojiRowToggle?.invoke(showEmojiRow)
             }
+            ToolbarAction.TRANSLATE -> {
+                isToolsDrawerOpen = false
+                isToolbarOptionsVisible = false
+                isTranslatorOpen = !isTranslatorOpen
+            }
             ToolbarAction.SHARE_BORNO -> Unit
         }
     }
@@ -1191,6 +1202,7 @@ fun KeyboardRootView(
             ToolbarAction.CLIPBOARD -> isClipboardOpen
             ToolbarAction.TEXT_EDIT -> isTextEditOpen
             ToolbarAction.NUMBER_PAD -> isNumberPadActive
+            ToolbarAction.TRANSLATE -> isTranslatorOpen
             else -> false
         }
     }
@@ -1364,6 +1376,17 @@ fun KeyboardRootView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = topBarStartInset, end = topBarEndInset)
+                )
+            }
+
+            if (isTranslatorOpen) {
+                com.codepotro.borno.feature.ime.ui.translate.TranslatorBar(
+                    readText = readTranslatorText,
+                    isPasswordField = isTranslatorBlocked,
+                    onInsert = onInsertTranslation,
+                    onOpenSettings = onOpenTranslatorSettings,
+                    onClose = { isTranslatorOpen = false },
+                    modifier = Modifier.padding(start = topBarStartInset, end = topBarEndInset)
                 )
             }
 

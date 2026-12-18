@@ -355,6 +355,7 @@ fun KiebordSettingsApp(
             target == "extensions" || target == "language_extensions" || target == "languages" || pendingLangPackImportUri != null -> SettingsScreen.LanguageExtensions
             target == "backup" || target == "backup_restore" || target == "restore" || pendingClipboardImportUri != null || pendingDictionaryImportUri != null -> SettingsScreen.BackupRestore
             target == "clipboard" -> SettingsScreen.Clipboard
+            target == "translator" -> SettingsScreen.Translator
             target == "dictionary" || target == "personal_dictionary" -> SettingsScreen.PersonalDictionary
             target == "preferences" -> SettingsScreen.Preferences
             !isSetupFinished -> SettingsScreen.Onboarding

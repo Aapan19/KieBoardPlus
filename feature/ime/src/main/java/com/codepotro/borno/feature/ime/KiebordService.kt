@@ -894,6 +894,19 @@ class KiebordService : InputMethodService() {
                         updateSuggestions()
                     },
                     onOpenClipboardSettings = ::openClipboardSettings,
+                    readTranslatorText = { readTextBeforeCursorForVoice(500).orEmpty() },
+                    isTranslatorBlocked = { InputModeResolver.isPasswordField(currentEditorInfoState) },
+                    onInsertTranslation = { original, translated ->
+                        val ic = currentInputConnection
+                        if (ic != null) {
+                            ic.beginBatchEdit()
+                            ic.finishComposingText()
+                            if (original.isNotEmpty()) ic.deleteSurroundingText(original.length, 0)
+                            ic.commitText(translated, 1)
+                            ic.endBatchEdit()
+                        }
+                    },
+                    onOpenTranslatorSettings = ::openTranslatorSettings,
                     onPasteImage = ::pasteClipImage,
                     onRequestImageAccess = ::requestClipboardImageAccess,
                     lastDeletedBatch = lastDeletedBatchState,
@@ -1646,6 +1659,16 @@ class KiebordService : InputMethodService() {
             val intent = Intent(this, getMainActivityClass()).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("navigate_to", "themes")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {}
+    }
+
+    fun openTranslatorSettings() {
+        try {
+            val intent = Intent(this, getMainActivityClass()).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("navigate_to", "translator")
             }
             startActivity(intent)
         } catch (_: Exception) {}
