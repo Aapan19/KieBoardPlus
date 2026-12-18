@@ -609,19 +609,19 @@ class SandboxedClipboardManager internal constructor(
 
     private fun saveClipsToDisk() {
         if (!diskLoaded && !reloadAfterUnlock()) return
-        val snapshot = clips.toList()
         ioScope.launch {
             fileWriteMutex.withLock {
-                writeClipsToFileDirect(snapshot)
+                // Take the snapshot while holding the lock, so a save queued earlier can never
+                // overwrite the file with an older list after a newer save has finished.
+                writeClipsToFileDirect(clips.toList())
             }
         }
     }
 
     suspend fun saveClipsToDiskAwait() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         if (!diskLoaded && !reloadAfterUnlock()) return@withContext
-        val snapshot = clips.toList()
         fileWriteMutex.withLock {
-            writeClipsToFileDirect(snapshot)
+            writeClipsToFileDirect(clips.toList())
         }
     }
 
