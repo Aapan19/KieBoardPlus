@@ -43,7 +43,7 @@
       "startPaddingWeight": 0.5,
       "endPaddingWeight": 0.5,
       "keys": [
-        { "label": "ৃ", "shiftedLabel": "ঃ", "flickUp": "ঋ", "moreKeys": ["ঋ"], "shiftedMoreKeys": [] },
+        { "label": "ৃ", "shiftedLabel": "র্", "flickUp": "ঋ", "moreKeys": ["ঋ", "র্"], "shiftedMoreKeys": ["ঃ"] },
         { "label": "ু", "shiftedLabel": "ূ", "flickUp": "উ", "shiftedFlickUp": "ঊ", "moreKeys": ["উ"], "shiftedMoreKeys": ["ঊ"] },
         { "label": "ি", "shiftedLabel": "ী", "flickUp": "ই", "shiftedFlickUp": "ঈ", "moreKeys": ["ই"], "shiftedMoreKeys": ["ঈ"] },
         { "label": "া", "shiftedLabel": "অ", "flickUp": "আ", "moreKeys": ["আ", "অ"], "shiftedMoreKeys": [] },
@@ -51,7 +51,7 @@
           "label": "্",
           "shiftedLabel": "ঁ",
           "flickUp": "ঁ",
-          "moreKeys": ["ঁ"],
+          "moreKeys": ["ঁ", "ঃ"],
           "moreKeysColumns": 6,
           "shiftedMoreKeys": ["়", "ৄ", "ঽ", "ৢ", "ৱ", "ৣ", "ৗ", "ৠ", "৺", "ঌ", "ৰ", "ৡ"]
         },

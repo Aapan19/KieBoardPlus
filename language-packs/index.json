@@ -31,12 +31,12 @@
     "id": "unijoy",
     "name": "Unijoy Layout",
     "language": "bn",
-    "version": 1,
+    "version": 2,
     "author": "Md. Rifat Hasan Jihan",
     "description": "Unijoy fixed Bangla keyboard layout",
     "downloadUrl": "https://raw.githubusercontent.com/JayedAhsan/Kiebord/main/language-packs/releases/unijoy.bornolang",
-    "sha256": "7d14bc1055db4fddb11e2ec223e29358c9da50141b1cec9a6ee21686469869dd",
-    "sizeBytes": 2476,
+    "sha256": "4a2148d1c501f0a21e0862711421c8cad0b8ce11d1d04f2374d109b131ac13c1",
+    "sizeBytes": 2489,
     "hasDictionary": false,
     "credit": "Original Unijoy Bangla Unicode layout by Ekushey (https://ekushey.org)"
   },
@@ -65,5 +65,18 @@
     "sizeBytes": 3020,
     "hasDictionary": false,
     "credit": "Based on AOSP LatinIME rows_bengali_akkhor / rowkeys_bengali_akkhor1-3 (Apache-2.0)"
+  },
+  {
+    "id": "national_plus",
+    "name": "জাতীয়+ (National Plus)",
+    "language": "bn",
+    "version": 1,
+    "author": "Codepotro",
+    "description": "জাতীয় (BSTI) fixed Bangla keyboard layout with shifted keys on long-press",
+    "downloadUrl": "https://raw.githubusercontent.com/JayedAhsan/Kiebord/main/language-packs/releases/national_plus.bornolang",
+    "sha256": "2e16f286f55a625f4bbb1a496642846c06422ee4f2aa1e77be42d3409277d30e",
+    "sizeBytes": 2572,
+    "hasDictionary": false,
+    "credit": "Based on National BSTI (BDS 1738:2018) layout by Codepotro"
   }
 ]
