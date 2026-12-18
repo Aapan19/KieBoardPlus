@@ -94,6 +94,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     var target by remember { mutableStateOf(settings.target) }
     var picking by remember { mutableStateOf<String?>(null) }
     val packs = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
+    var lastError by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         TranslatorLanguage.values().forEach { lang ->
@@ -157,6 +158,12 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
 
         SettingsBox {
             SectionTitle("Offline language packs", "ML Kit needs a pack for each language to translate offline (about 30 MB each). English is built in.")
+            if (lastError.isNotEmpty()) {
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(lastError, color = colors.textSecondary, fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             TranslatorLanguage.values().forEachIndexed { index, lang ->
                 if (index > 0) HorizontalDivider(color = colors.divider)
                 val state = packs[lang] ?: "busy"
@@ -183,7 +190,10 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                                 scope.launch {
                                     val err = runCatching { MlKitTranslator.downloadPack(lang) }.exceptionOrNull()
                                     packs[lang] = if (err == null) "yes" else "no"
-                                    if (err != null) Toast.makeText(context, "Download failed: " + err.javaClass.simpleName + ": " + (err.message ?: ""), Toast.LENGTH_LONG).show()
+                                    if (err != null) {
+                                        lastError = android.util.Log.getStackTraceString(err).take(900)
+                                        Toast.makeText(context, "Download failed: " + err.javaClass.simpleName, Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             }) { Text("Download") }
                         }
