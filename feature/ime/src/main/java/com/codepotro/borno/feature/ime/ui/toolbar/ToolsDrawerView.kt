@@ -118,6 +118,7 @@ fun ToolsDrawerView(
         mapOf(
             ToolbarAction.TEXT_EDIT to DrawerTool(ToolbarAction.TEXT_EDIT, iconResId = R.drawable.ic_text_edit, label = "Text editing"),
             ToolbarAction.CLIPBOARD to DrawerTool(ToolbarAction.CLIPBOARD, icon = Icons.AutoMirrored.Outlined.Assignment, label = "Clipboard"),
+            ToolbarAction.TRANSLATOR to DrawerTool(ToolbarAction.TRANSLATOR, icon = Icons.Outlined.Translate, label = "Translator"),
             ToolbarAction.THEME_TOGGLE to DrawerTool(ToolbarAction.THEME_TOGGLE, icon = Icons.Outlined.Palette, label = "Theme"),
             ToolbarAction.RESIZER to DrawerTool(ToolbarAction.RESIZER, iconResId = R.drawable.ic_resize, label = "Resize"),
             ToolbarAction.FLOATING to DrawerTool(ToolbarAction.FLOATING, iconResId = R.drawable.ic_floating_keyboard, label = "Floating"),
