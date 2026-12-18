@@ -349,7 +349,7 @@ class KiebordPreferencesRepository private constructor(
                     val validActionNames = listOf(
                         "EMOJI", "TEXT_EDIT", "NUMBER_PAD", "CLIPBOARD", "SETTINGS", "THEME_TOGGLE", "RESIZER", "FLOATING",
                         "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "TRADITIONAL_MODE",
-                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "SHARE_BORNO"
+                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "TRANSLATE", "SHARE_BORNO"
                     )
                     prefs[PreferencesKeys.PINNED_TOOLS]?.let { raw ->
                         raw.split(",").filter { it in validActionNames }.distinct()
@@ -361,7 +361,7 @@ class KiebordPreferencesRepository private constructor(
                     val coreActionNames = listOf(
                         "EMOJI", "TEXT_EDIT", "NUMBER_PAD", "CLIPBOARD", "SETTINGS", "THEME_TOGGLE", "RESIZER", "FLOATING",
                         "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "TRADITIONAL_MODE",
-                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE"
+                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "TRANSLATE"
                     )
                     val validActionNames = coreActionNames + "SHARE_BORNO"
                     val pinnedList = prefs[PreferencesKeys.PINNED_TOOLS]?.let { raw ->
@@ -770,7 +770,7 @@ class KiebordPreferencesRepository private constructor(
         val coreActionNames = listOf(
             "EMOJI", "TEXT_EDIT", "NUMBER_PAD", "CLIPBOARD", "SETTINGS", "THEME_TOGGLE", "RESIZER", "FLOATING",
             "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "TRADITIONAL_MODE",
-            "UNDO", "REDO", "EMOJI_ROW_TOGGLE"
+            "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "TRANSLATE"
         )
         val validActionNames = coreActionNames + "SHARE_BORNO"
         val sanitizedPinned = pinned.filter { it in validActionNames }.distinct()
