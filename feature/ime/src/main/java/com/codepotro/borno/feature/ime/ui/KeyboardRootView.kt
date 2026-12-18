@@ -114,6 +114,7 @@ import com.codepotro.borno.data.layout.PredefinedLayouts
 import com.codepotro.borno.feature.ime.clipboard.SandboxedClipboardManager
 import com.codepotro.borno.feature.ime.gesture.KeyCentroid
 import com.codepotro.borno.feature.ime.ui.clipboard.ClipboardPanelView
+import com.codepotro.borno.feature.ime.ui.translator.TranslatorPanelView
 import com.codepotro.borno.feature.ime.ui.emoji.EmojiPanelView
 import com.codepotro.borno.feature.ime.ui.emoji.EmojiRowBar
 import com.codepotro.borno.feature.ime.ui.emoji.EmojiSearchCardView
@@ -354,6 +355,7 @@ fun KeyboardRootView(
         ToolbarAction.TEXT_EDIT,
         ToolbarAction.NUMBER_PAD,
         ToolbarAction.CLIPBOARD,
+        ToolbarAction.TRANSLATOR,
         ToolbarAction.SETTINGS
     )
     val defaultDrawer = listOf(
@@ -687,6 +689,7 @@ fun KeyboardRootView(
     } else null
     val context = LocalContext.current
     var isClipboardOpen by remember { mutableStateOf(false) }
+    var isTranslatorOpen by remember { mutableStateOf(false) }
     var undoActionPillState by remember { mutableStateOf<UndoRedoPillState?>(null) }
     val quickPasteClip = clipboardManager?.quickPasteClip
 
@@ -897,6 +900,7 @@ fun KeyboardRootView(
             emojiSearchQuery = ""
             isTextEditOpen = false
             isClipboardOpen = false
+            isTranslatorOpen = false
             undoActionPillState = null
             isResizerOpen = false
             isSuggestionsExpanded = false
@@ -954,7 +958,7 @@ fun KeyboardRootView(
 
     val emojiRowHeight = if (isLandscape) (37 * scaleFactor).coerceIn(30f, 44f).dp else (43 * scaleFactor).coerceIn(36f, 50f).dp
     val isEmojiRowVisible = showEmojiRow && !isEmojiSearchOpen && !isToolsDrawerOpen &&
-        !isSuggestionsExpanded && !isTextEditOpen && !isClipboardOpen && !isEmojiOpen
+        !isSuggestionsExpanded && !isTextEditOpen && !isClipboardOpen && !isEmojiOpen && !isTranslatorOpen
     val effectiveEmojiRowHeight = if (isEmojiRowVisible) emojiRowHeight else 0.dp
 
     fun calculateTotalKeyboardHeight(rowHeightDp: Dp): Dp {
@@ -1075,10 +1079,20 @@ fun KeyboardRootView(
                 isEmojiOpen = false
                 isResizerOpen = false
                 isSuggestionsExpanded = false
+                isTranslatorOpen = false
                 isClipboardOpen = !isClipboardOpen
                 if (isClipboardOpen) {
                     clipboardManager?.syncFromSystemClipboard(context)
                 }
+            }
+            ToolbarAction.TRANSLATOR -> {
+                isToolsDrawerOpen = false
+                isEmojiOpen = false
+                isTextEditOpen = false
+                isClipboardOpen = false
+                isResizerOpen = false
+                isSuggestionsExpanded = false
+                isTranslatorOpen = !isTranslatorOpen
             }
             ToolbarAction.FLOATING -> {
                 isToolsDrawerOpen = false
@@ -1170,6 +1184,7 @@ fun KeyboardRootView(
             ToolbarAction.EMOJI -> isEmojiOpen
             ToolbarAction.RESIZER -> !isFloating && isResizerOpen
             ToolbarAction.CLIPBOARD -> isClipboardOpen
+            ToolbarAction.TRANSLATOR -> isTranslatorOpen
             ToolbarAction.TEXT_EDIT -> isTextEditOpen
             ToolbarAction.NUMBER_PAD -> isNumberPadActive
             else -> false
@@ -1245,6 +1260,17 @@ fun KeyboardRootView(
                 onClose = { isTextEditOpen = false },
                 height = toolbarHeight + keyboardContentHeight,
                 modifier = Modifier.padding(start = topBarStartInset, end = topBarEndInset)
+            )
+        } else if (isTranslatorOpen) {
+            TranslatorPanelView(
+                height = toolbarHeight + keyboardContentHeight,
+                modifier = Modifier.padding(start = topBarStartInset, end = topBarEndInset),
+                onClose = { isTranslatorOpen = false },
+                onInsertText = { translatedText ->
+                    onPasteClip(translatedText)
+                    undoActionPillState = UndoRedoPillState.CanUndo(text = translatedText, isPaste = true)
+                    isTranslatorOpen = false
+                }
             )
         } else if (isClipboardOpen) {
             ClipboardPanelView(
@@ -1703,7 +1729,7 @@ fun KeyboardRootView(
                         .height(keyboardContentHeight)
                         .padding(start = keyboardStartInset, end = keyboardEndInset)
                 ) {
-                    val isAnyPanelOpen = (isSuggestionsExpanded && suggestions.isNotEmpty()) || isToolsDrawerOpen || isClipboardOpen || isEmojiOpen
+                    val isAnyPanelOpen = (isSuggestionsExpanded && suggestions.isNotEmpty()) || isToolsDrawerOpen || isClipboardOpen || isEmojiOpen || isTranslatorOpen
                     val areKeysInteractive = isKeysInteractive && !isAnyPanelOpen
                     var keyboardColumnCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
