@@ -213,9 +213,11 @@ fun KeyboardRootView(
     clipboardManager: SandboxedClipboardManager? = null,
     onPasteClip: (String) -> Unit = {},
     onPasteImage: (ClipboardEntry) -> Unit = {},
-    readTranslatorText: () -> String = { "" },
+    translatorInputText: () -> String = { "" },
+    translatorInputCursor: () -> Int = { 0 },
     isTranslatorBlocked: () -> Boolean = { false },
-    onInsertTranslation: (String, String) -> Unit = { _, _ -> },
+    onTranslated: (String) -> Unit = {},
+    onTranslatorActiveChange: (Boolean) -> Unit = {},
     onOpenTranslatorSettings: () -> Unit = {},
     translatorResetTick: Int = 0,
     onRequestImageAccess: () -> Unit = {},
@@ -1033,6 +1035,7 @@ fun KeyboardRootView(
     var isTranslatorOpen by remember { mutableStateOf(false) }
     // The keyboard was hidden or reopened: the translator bar must not stay open.
     androidx.compose.runtime.LaunchedEffect(translatorResetTick) { isTranslatorOpen = false }
+    androidx.compose.runtime.LaunchedEffect(isTranslatorOpen) { onTranslatorActiveChange(isTranslatorOpen) }
 
     val handleToolbarAction: (ToolbarAction) -> Unit = { action ->
         when (action) {
@@ -1384,9 +1387,10 @@ fun KeyboardRootView(
 
             if (isTranslatorOpen) {
                 com.codepotro.borno.feature.ime.ui.translate.TranslatorBar(
-                    readText = readTranslatorText,
+                    inputText = translatorInputText,
+                    inputCursor = translatorInputCursor,
                     isPasswordField = isTranslatorBlocked,
-                    onInsert = onInsertTranslation,
+                    onTranslated = onTranslated,
                     onOpenSettings = onOpenTranslatorSettings,
                     onClose = { isTranslatorOpen = false },
                     modifier = Modifier.padding(start = topBarStartInset, end = topBarEndInset)

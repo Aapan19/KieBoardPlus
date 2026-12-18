@@ -321,6 +321,49 @@ class KiebordService : InputMethodService() {
     private var selectionCursor: Int? = null
     private var inputSessionId by mutableIntStateOf(0)
     private var translatorResetTick by mutableIntStateOf(0)
+    private var translatorSandbox by androidx.compose.runtime.mutableStateOf<com.codepotro.borno.feature.ime.translate.TranslatorSandboxConnection?>(null)
+    private var translationWritten = false
+
+    /** While the translator is open the keyboard types into a private box instead of the app's field. */
+    override fun getCurrentInputConnection(): android.view.inputmethod.InputConnection? =
+        translatorSandbox ?: super.getCurrentInputConnection()
+
+    private fun setTranslatorActive(active: Boolean) {
+        if (active) {
+            if (translatorSandbox != null) return
+            val info = currentEditorInfoState ?: currentInputEditorInfo
+            if (InputModeResolver.isPasswordField(info)) return
+            finishComposing()
+            getTransliterationManager().reset()
+            clearComposingState()
+            translationWritten = false
+            translatorSandbox = com.codepotro.borno.feature.ime.translate.TranslatorSandboxConnection()
+        } else {
+            closeTranslatorSandbox()
+        }
+    }
+
+    private fun closeTranslatorSandbox() {
+        if (translatorSandbox == null) return
+        translatorSandbox = null
+        getTransliterationManager().reset()
+        clearComposingState()
+        // Keep the translation in the app's field as normal text.
+        super.getCurrentInputConnection()?.finishComposingText()
+        translationWritten = false
+    }
+
+    /** Puts the newest translation into the app's field, replacing the previous one. */
+    private fun writeTranslationToRealField(translated: String) {
+        val real = super.getCurrentInputConnection() ?: return
+        if (translatorSandbox == null) return
+        if (translated.isEmpty() && !translationWritten) return
+        real.beginBatchEdit()
+        real.setComposingText(translated, 1)
+        real.endBatchEdit()
+        translationWritten = translated.isNotEmpty()
+    }
+
     private var resetPanelsOnNextShow = false
     private var lastDeletedBatchState by mutableStateOf<String?>(null)
     private var isBornoEasyKarMode by mutableStateOf(false)
@@ -895,18 +938,11 @@ class KiebordService : InputMethodService() {
                         updateSuggestions()
                     },
                     onOpenClipboardSettings = ::openClipboardSettings,
-                    readTranslatorText = { readTextBeforeCursorForVoice(500).orEmpty() },
+                    translatorInputText = { translatorSandbox?.shownText.orEmpty() },
+                    translatorInputCursor = { translatorSandbox?.shownCursor ?: 0 },
                     isTranslatorBlocked = { InputModeResolver.isPasswordField(currentEditorInfoState) },
-                    onInsertTranslation = { original, translated ->
-                        val ic = currentInputConnection
-                        if (ic != null) {
-                            ic.beginBatchEdit()
-                            ic.finishComposingText()
-                            if (original.isNotEmpty()) ic.deleteSurroundingText(original.length, 0)
-                            ic.commitText(translated, 1)
-                            ic.endBatchEdit()
-                        }
-                    },
+                    onTranslated = ::writeTranslationToRealField,
+                    onTranslatorActiveChange = ::setTranslatorActive,
                     onOpenTranslatorSettings = ::openTranslatorSettings,
                     translatorResetTick = translatorResetTick,
                     onPasteImage = ::pasteClipImage,
@@ -1118,6 +1154,7 @@ class KiebordService : InputMethodService() {
         lastDeletedBatchState = null
         resetPanelsOnNextShow = true
         translatorResetTick++
+        closeTranslatorSandbox()
         super.onWindowHidden()
         serviceScope.launch(Dispatchers.IO) { LearnedWordsAutoBackup.backupIfDue(applicationContext) }
         navBarInsetBottomPx = 0
@@ -1231,6 +1268,7 @@ class KiebordService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (translatorSandbox != null && !restarting) { translatorResetTick++; closeTranslatorSandbox() }
         if (!::voiceInputManager.isInitialized || !voiceInputManager.isListening) {
             voiceSessionTracker.reset()
         }
@@ -1267,6 +1305,7 @@ class KiebordService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         lastKnownSelStart = newSelStart
         lastKnownSelEnd = newSelEnd
+        if (translatorSandbox != null) return
         if ((::voiceInputManager.isInitialized && voiceInputManager.isListening) || isApplyingVoiceEdit) {
             return
         }

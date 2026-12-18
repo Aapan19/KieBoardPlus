@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -40,25 +39,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.feature.ime.translate.TranslationException
 import com.codepotro.borno.feature.ime.translate.TranslationManager
+import com.codepotro.borno.feature.ime.translate.TranslatorEngine
 import com.codepotro.borno.feature.ime.translate.TranslatorLanguage
 import com.codepotro.borno.feature.ime.translate.TranslatorSettings
 import com.codepotro.borno.theme.KiebordTheme
 import kotlinx.coroutines.delay
 
-/** How long the person must stop typing before a translation request is sent. */
+/** How long the person must stop typing before an online translation request is sent. */
 internal const val TRANSLATE_PAUSE_MS = 800L
-private const val POLL_MS = 250L
-private const val MAX_CHARS = 500
+/** Offline translation is free and instant, so it reacts faster. */
+internal const val OFFLINE_PAUSE_MS = 250L
+private const val POLL_MS = 150L
+private const val MAX_CHARS = 1500
 
 /**
- * A strip above the keyboard. It watches the text before the cursor, translates it after a typing pause,
- * and the tick button replaces that text with the translation. It does nothing in password fields.
+ * Gboard-style translator. While this bar is open the keyboard types into the box shown here, and the
+ * translation is written into the app's text field automatically after a short typing pause.
+ * It does nothing in password fields.
  */
 @Composable
 fun TranslatorBar(
-    readText: () -> String,
+    inputText: () -> String,
+    inputCursor: () -> Int,
     isPasswordField: () -> Boolean,
-    onInsert: (original: String, translated: String) -> Unit,
+    onTranslated: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -71,56 +75,59 @@ fun TranslatorBar(
     var source by remember { mutableStateOf(settings.source) }
     var target by remember { mutableStateOf(settings.target) }
     var picking by remember { mutableStateOf<String?>(null) }
-    var original by remember { mutableStateOf("") }
-    var translated by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(false) }
     var needsPackHelp by remember { mutableStateOf(false) }
+    var usedEngine by remember { mutableStateOf<TranslatorEngine?>(null) }
+    var fellBack by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     // Bumped when the languages change so the same text is translated again.
     var languageVersion by remember { mutableStateOf(0) }
-    // Set right after the tick is pressed: the next text change is our own insertion, so do not translate it again.
-    var justInserted by remember { mutableStateOf(false) }
 
     LaunchedEffect(languageVersion) {
-        var lastSeen = ""
+        var lastSeen = "\u0000"
         var lastChangeAt = 0L
         var lastDone = ""
         while (true) {
             if (isPasswordField()) {
-                locked = true; original = ""; translated = ""; message = null
-                delay(POLL_MS); continue
+                locked = true; delay(POLL_MS); continue
             }
             locked = false
-            val text = runCatching { readText() }.getOrDefault("").takeLast(MAX_CHARS)
+            val text = runCatching { inputText() }.getOrDefault("").take(MAX_CHARS)
             val now = System.currentTimeMillis()
-            if (text != lastSeen) {
-                lastSeen = text; lastChangeAt = now
-                if (justInserted) { lastDone = text; justInserted = false }
-            }
-            if (text.isBlank()) {
-                original = ""; translated = ""; message = null; lastDone = ""
-            } else if (text != lastDone && now - lastChangeAt >= TRANSLATE_PAUSE_MS) {
-                busy = true
-                needsPackHelp = false
-                try {
-                    val result = TranslationManager.translate(context, text.trim(), source, target)
-                    original = text; translated = result.text; message = null
-                } catch (e: TranslationException) {
-                    translated = ""
-                    needsPackHelp = e.message == "Language pack missing"
-                    message = when {
-                        needsPackHelp -> "Offline language pack missing. Download it in Settings."
-                        e.kind == TranslationException.Kind.BAD_KEY -> "API key did not work. Check Settings."
-                        e.kind == TranslationException.Kind.QUOTA -> "Usage limit reached. Try again later."
-                        e.kind == TranslationException.Kind.NETWORK -> "Network problem."
-                        else -> "Could not translate."
+            if (text != lastSeen) { lastSeen = text; lastChangeAt = now }
+            if (text != lastDone) {
+                if (text.isBlank()) {
+                    onTranslated("")
+                    message = null; lastDone = text; usedEngine = null
+                } else {
+                    val offline = settings.engine == TranslatorEngine.ML_KIT
+                    val pause = if (offline) OFFLINE_PAUSE_MS else TRANSLATE_PAUSE_MS
+                    if (now - lastChangeAt >= pause) {
+                        busy = true
+                        needsPackHelp = false
+                        try {
+                            val result = TranslationManager.translate(context, text.trim(), source, target)
+                            onTranslated(result.text)
+                            usedEngine = result.engineUsed
+                            fellBack = result.fellBack
+                            message = null
+                        } catch (e: TranslationException) {
+                            needsPackHelp = e.message == "Language pack missing"
+                            message = when {
+                                needsPackHelp -> "Offline language pack missing. Download it in Settings."
+                                e.kind == TranslationException.Kind.BAD_KEY -> "API key did not work. Check Settings."
+                                e.kind == TranslationException.Kind.QUOTA -> "Usage limit reached. Try again later."
+                                e.kind == TranslationException.Kind.NETWORK -> "Network problem."
+                                else -> "Could not translate."
+                            }
+                        } catch (e: Exception) {
+                            message = "Could not translate: " + e.javaClass.simpleName + " " + (e.message ?: "")
+                        }
+                        busy = false
+                        lastDone = text
                     }
-                } catch (e: Exception) {
-                    translated = ""; message = "Could not translate: " + e.javaClass.simpleName + " " + (e.message ?: "")
                 }
-                busy = false
-                lastDone = text
             }
             delay(POLL_MS)
         }
@@ -159,7 +166,7 @@ fun TranslatorBar(
         if (picking != null) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 TranslatorLanguage.values().forEach { lang ->
                     val selected = (if (picking == "source") source else target) == lang
@@ -174,44 +181,60 @@ fun TranslatorBar(
         }
 
         Spacer(Modifier.height(6.dp))
-        Row(
+        // The box the keyboard types into.
+        val typed = inputText()
+        val cursor = inputCursor().coerceIn(0, typed.length)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(fg.copy(alpha = 0.08f))
-                .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            val shown = when {
-                locked -> "Translation is off in password fields"
-                translated.isNotEmpty() -> translated
-                message != null -> message!!
-                busy -> "Translating…"
-                else -> "Type, then pause to see the translation"
+            when {
+                locked -> Text("Translation is off in password fields", color = fg.copy(alpha = 0.6f), fontSize = 15.sp)
+                typed.isEmpty() -> Text("Type here to translate", color = fg.copy(alpha = 0.5f), fontSize = 15.sp)
+                else -> Text(
+                    typed.substring(0, cursor) + "\u258F" + typed.substring(cursor),
+                    color = fg, fontSize = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
+                )
             }
+        }
+        // Small line under the box: which engine is translating, or what went wrong.
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                shown,
-                modifier = Modifier.weight(1f),
-                color = if (translated.isNotEmpty()) fg else fg.copy(alpha = 0.6f),
-                fontSize = 15.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                message ?: engineLabel(settings, usedEngine, fellBack, busy),
+                color = fg.copy(alpha = if (message != null) 0.9f else 0.55f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (needsPackHelp) {
                 Text(
-                    "Open", color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenSettings() }.padding(8.dp)
+                    "Open", color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenSettings() }.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
-            }
-            if (translated.isNotEmpty()) {
-                Box(
-                    modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF4F7CFF))
-                        .clickable { justInserted = true; onInsert(original, translated); translated = ""; original = "" },
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Filled.Check, contentDescription = "Insert translation", tint = Color.White, modifier = Modifier.size(22.dp)) }
             }
         }
     }
+}
+
+private fun engineName(settings: TranslatorSettings, engine: TranslatorEngine): String = when (engine) {
+    TranslatorEngine.ML_KIT -> "ML Kit (offline)"
+    TranslatorEngine.GOOGLE -> "Google Translate"
+    TranslatorEngine.AUTOMATIC -> "Automatic"
+    else -> engine.label.substringBefore(" (") + " · " + settings.model(engine)
+}
+
+private fun engineLabel(settings: TranslatorSettings, used: TranslatorEngine?, fellBack: Boolean, busy: Boolean): String {
+    val base = if (used != null) engineName(settings, used) else engineName(settings, settings.engine)
+    val suffix = when {
+        busy -> " · translating…"
+        fellBack -> " · fallback"
+        else -> ""
+    }
+    return base + suffix
 }
 
 @Composable
