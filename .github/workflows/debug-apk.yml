@@ -7,6 +7,7 @@ on:
       - feature/borno-plus-cloud-debug-build
       - feature/borno-plus-phonetic-candidates
       - feature/word-backup
+      - feature/bergamot
       - feature/clipboard-plus
       - feature/translator
       - feature/size-reduction

@@ -8,6 +8,7 @@ enum class TranslatorEngine(val id: String, val label: String, val needsKey: Boo
     GEMINI("gemini", "Gemini", true),
     GROQ("groq", "Groq", true),
     OPENROUTER("openrouter", "OpenRouter", true),
+    BERGAMOT("bergamot", "Bergamot (Offline)", false),
     MYMEMORY("mymemory", "MyMemory (free, no key)", false),
     CHATGPT("chatgpt", "ChatGPT (OpenAI)", true),
     GROK("grok", "Grok (xAI)", true);

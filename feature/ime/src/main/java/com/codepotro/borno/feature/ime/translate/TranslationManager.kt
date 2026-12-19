@@ -33,6 +33,7 @@ object TranslationManager {
         val fresh = withContext(Dispatchers.IO) {
             when (chosen) {
                 TranslatorEngine.ML_KIT -> TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT)
+                TranslatorEngine.BERGAMOT -> TranslationResult(BergamotTranslator.translate(context, text, from, to), TranslatorEngine.BERGAMOT)
                 TranslatorEngine.AUTOMATIC -> {
                     var online: TranslationResult? = null
                     if (isOnline(context)) {
@@ -44,6 +45,8 @@ object TranslationManager {
                     }
                     online ?: if (MlKitTranslator.AVAILABLE) {
                         TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT, fellBack = true)
+                    } else if (BergamotTranslator.AVAILABLE && bergamotReady(context, from, to)) {
+                        TranslationResult(BergamotTranslator.translate(context, text, from, to), TranslatorEngine.BERGAMOT, fellBack = true)
                     } else {
                         throw TranslationException("No online engine worked (offline or all failed)", TranslationException.Kind.NETWORK)
                     }
@@ -58,6 +61,9 @@ object TranslationManager {
         if (!fresh.fellBack) synchronized(cache) { cache[cacheKey] = fresh }
         return fresh
     }
+
+    private fun bergamotReady(context: Context, from: TranslatorLanguage, to: TranslatorLanguage) =
+        BergamotModels.isPackReady(context, from) && BergamotModels.isPackReady(context, to)
 
     /** Tries every key the person added for this engine, one after another, until one works. */
     private fun viaEngine(settings: TranslatorSettings, engine: TranslatorEngine, text: String, from: TranslatorLanguage, to: TranslatorLanguage): TranslationResult {

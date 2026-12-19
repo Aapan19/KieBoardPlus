@@ -28,6 +28,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -57,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.codepotro.borno.feature.ime.translate.API_KEY_INFOS
 import com.codepotro.borno.feature.ime.translate.ApiKeyInfo
 import com.codepotro.borno.feature.ime.translate.MlKitTranslator
+import com.codepotro.borno.feature.ime.translate.BergamotModels
+import com.codepotro.borno.feature.ime.translate.BergamotTranslator
 import com.codepotro.borno.feature.ime.translate.OnlineTranslators
 import com.codepotro.borno.feature.ime.translate.TranslationStyle
 import com.codepotro.borno.feature.ime.translate.TranslationManager
@@ -91,6 +95,7 @@ private fun SectionTitle(text: String, sub: String? = null) {
 
 private fun engineEnabled(settings: TranslatorSettings, engine: TranslatorEngine): Boolean = when (engine) {
     TranslatorEngine.ML_KIT -> MlKitTranslator.AVAILABLE
+    TranslatorEngine.BERGAMOT -> BergamotTranslator.AVAILABLE
     TranslatorEngine.MYMEMORY -> true
     TranslatorEngine.AUTOMATIC -> settings.anyKeyPresent()
     else -> settings.hasKey(engine)
@@ -150,8 +155,14 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     val packs = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
     var lastError by remember { mutableStateOf("") }
+    val bPacks = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
+    val bProgress = remember { mutableStateMapOf<TranslatorLanguage, Float>() }
+    var bError by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
+        TranslatorLanguage.values().forEach { lang ->
+            bPacks[lang] = if (BergamotModels.isPackReady(context, lang)) "yes" else "no"
+        }
         TranslatorLanguage.values().forEach { lang ->
             packs[lang] = if (runCatching { MlKitTranslator.isPackDownloaded(lang) }.getOrDefault(false)) "yes" else "no"
         }
@@ -168,8 +179,8 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 selected = engine.label,
                 options = TranslatorEngine.values().map { e ->
                     val ok = engineEnabled(settings, e)
-                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else "Add an API key first", ok)
-                } + DropdownOption("Bergamot (offline, open source)", "Coming in a later update", false),
+                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs Android 9+ on a 64-bit phone" else "Add an API key first", ok)
+                },
                 onSelect = { index ->
                     val e = TranslatorEngine.values().getOrNull(index)
                     if (e != null && engineEnabled(settings, e)) { engine = e; settings.engine = e }
@@ -205,9 +216,52 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
             }
         }
 
+        if (BergamotTranslator.AVAILABLE) SettingsBox {
+            SectionTitle("Bergamot language packs", "Free offline engine by Mozilla (open source). Each pack holds both directions with English and is about 40-90 MB, downloaded once over Wi-Fi/data. Other pairs go through English. Translation models: Mozilla Firefox Translations (MPL-2.0).")
+            if (bError.isNotEmpty()) {
+                Text(bError, color = colors.textSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+            }
+            TranslatorLanguage.values().filter { it != TranslatorLanguage.ENGLISH }.forEachIndexed { index, lang ->
+                if (index > 0) HorizontalDivider(color = colors.divider)
+                val state = bPacks[lang] ?: "busy"
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${lang.englishName} · ${lang.nativeName}", color = colors.textPrimary, fontSize = 15.sp)
+                        Text(
+                            when (state) {
+                                "yes" -> "Downloaded (" + (BergamotModels.packBytes(context, lang) / 1_000_000) + " MB)"
+                                "busy" -> "Downloading… " + ((bProgress[lang] ?: 0f) * 100).toInt() + "%"
+                                else -> "Not downloaded"
+                            },
+                            color = colors.textSecondary, fontSize = 12.sp
+                        )
+                    }
+                    if (state == "yes") {
+                        TextButton(onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { runCatching { BergamotModels.deletePack(context, lang) } }
+                                bPacks[lang] = if (BergamotModels.isPackReady(context, lang)) "yes" else "no"
+                            }
+                        }) { Text("Delete") }
+                    } else if (state == "no") {
+                        Button(onClick = {
+                            bPacks[lang] = "busy"; bProgress[lang] = 0f; bError = ""
+                            scope.launch {
+                                val err = withContext(Dispatchers.IO) {
+                                    runCatching { BergamotModels.downloadPack(context, lang) { f -> bProgress[lang] = f } }.exceptionOrNull()
+                                }
+                                bPacks[lang] = if (err == null) "yes" else "no"
+                                if (err != null) bError = "Download failed: " + (err.message ?: err.javaClass.simpleName)
+                            }
+                        }) { Text("Download") }
+                    }
+                }
+            }
+        }
         if (!MlKitTranslator.AVAILABLE) {
             SettingsBox {
-                SectionTitle("Offline translation", "This is the Lite edition: it has no offline engine, which keeps the app small. Install the Full edition to translate without internet.")
+                SectionTitle("Offline translation", "This is the Lite edition: ML Kit is not included, which keeps the app small. Use the Bergamot packs (if shown) or install the Full edition to translate without internet.")
             }
         } else SettingsBox {
             SectionTitle("Offline language packs", "ML Kit needs a pack for each language to translate offline (about 30 MB each). English is built in.")

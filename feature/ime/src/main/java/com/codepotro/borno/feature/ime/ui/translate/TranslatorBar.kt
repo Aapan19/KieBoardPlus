@@ -105,7 +105,7 @@ fun TranslatorBar(
                     onTranslated("")
                     message = null; lastDone = text; usedEngine = null
                 } else {
-                    val offline = settings.engine == TranslatorEngine.ML_KIT
+                    val offline = (settings.engine == TranslatorEngine.ML_KIT || settings.engine == TranslatorEngine.BERGAMOT)
                     val pause = if (offline) OFFLINE_PAUSE_MS else TRANSLATE_PAUSE_MS
                     if (now - lastChangeAt >= pause) {
                         busy = true
@@ -226,6 +226,7 @@ fun TranslatorBar(
 
 private fun engineName(settings: TranslatorSettings, engine: TranslatorEngine): String = when (engine) {
     TranslatorEngine.ML_KIT -> "ML Kit (offline)"
+    TranslatorEngine.BERGAMOT -> "Bergamot (offline)"
     TranslatorEngine.GOOGLE -> "Google Translate"
     TranslatorEngine.MYMEMORY -> "MyMemory (free)"
     TranslatorEngine.AUTOMATIC -> "Automatic"
