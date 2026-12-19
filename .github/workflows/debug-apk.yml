@@ -11,6 +11,7 @@ on:
       - feature/borno-phonetic-layout
       - feature/clipboard-edit
       - chore/licenses-bergamot
+      - feature/logo-notext
       - feature/clipboard-plus
       - feature/translator
       - feature/size-reduction
