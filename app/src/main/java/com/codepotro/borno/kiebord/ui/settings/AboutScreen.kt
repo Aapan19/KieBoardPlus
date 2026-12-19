@@ -304,6 +304,27 @@ fun AboutScreen(
                 description = "Core phonetic transliteration engine ported from BornoTSF, alongside National (BSTI) and Probhat specifications."
             ),
             OpenSourceLib(
+                name = "Bergamot Translator",
+                author = "Mozilla, the Bergamot project and contributors (Marian NMT, SentencePiece, ruy, cpuinfo)",
+                license = "MPL 2.0 (with MIT / BSD third-party parts)",
+                description = "Offline neural translation engine used by the Bergamot option in the translator.",
+                url = "https://github.com/browsermt/bergamot-translator"
+            ),
+            OpenSourceLib(
+                name = "Firefox Translations models",
+                author = "Mozilla and the Bergamot project",
+                license = "MPL 2.0",
+                description = "Offline translation language packs, downloaded only when you choose to in Translator settings.",
+                url = "https://github.com/mozilla/firefox-translations-models"
+            ),
+            OpenSourceLib(
+                name = "ML Kit On-Device Translation",
+                author = "Google LLC",
+                license = "ML Kit Terms of Service (Full edition only)",
+                description = "Offline translation option in the Full edition; its language packs are downloaded on demand.",
+                url = "https://developers.google.com/ml-kit/terms"
+            ),
+            OpenSourceLib(
                 name = "Material Symbols & Google Icons",
                 author = "Google LLC",
                 license = "Apache 2.0",
