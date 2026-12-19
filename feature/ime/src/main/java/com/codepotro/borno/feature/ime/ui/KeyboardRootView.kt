@@ -215,6 +215,7 @@ fun KeyboardRootView(
     onPasteImage: (ClipboardEntry) -> Unit = {},
     translatorInputText: () -> String = { "" },
     translatorInputCursor: () -> Int = { 0 },
+    onTranslatorCursorMove: (Int) -> Unit = {},
     isTranslatorBlocked: () -> Boolean = { false },
     onTranslated: (String) -> Unit = {},
     onTranslatorActiveChange: (Boolean) -> Unit = {},
@@ -1390,6 +1391,7 @@ fun KeyboardRootView(
                 com.codepotro.borno.feature.ime.ui.translate.TranslatorBar(
                     inputText = translatorInputText,
                     inputCursor = translatorInputCursor,
+                    onCursorMove = onTranslatorCursorMove,
                     isPasswordField = isTranslatorBlocked,
                     onTranslated = onTranslated,
                     onOpenSettings = onOpenTranslatorSettings,

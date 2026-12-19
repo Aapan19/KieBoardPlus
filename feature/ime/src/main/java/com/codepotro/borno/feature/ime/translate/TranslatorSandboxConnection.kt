@@ -38,6 +38,13 @@ class TranslatorSandboxConnection : InputConnection {
 
     fun snapshotText(): String = text.toString()
 
+    /** The person tapped the box: put the caret there (ends any word being composed). */
+    fun moveCursor(position: Int) {
+        compStart = -1; compEnd = -1
+        selStart = clamp(position); selEnd = selStart
+        publish()
+    }
+
     fun clear() {
         text.setLength(0); selStart = 0; selEnd = 0; compStart = -1; compEnd = -1
         publish()

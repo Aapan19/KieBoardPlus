@@ -1,6 +1,12 @@
 package com.codepotro.borno.feature.ime.ui.translate
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +66,7 @@ private const val MAX_CHARS = 1500
 fun TranslatorBar(
     inputText: () -> String,
     inputCursor: () -> Int,
+    onCursorMove: (Int) -> Unit = {},
     isPasswordField: () -> Boolean,
     onTranslated: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -188,6 +194,25 @@ fun TranslatorBar(
         // The box the keyboard types into.
         val typed = inputText()
         val cursor = inputCursor().coerceIn(0, typed.length)
+        val boxScroll = rememberScrollState()
+        var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+        val blink = androidx.compose.animation.core.rememberInfiniteTransition(label = "caret")
+        val caretAlpha by blink.animateFloat(
+            initialValue = 1f, targetValue = 0f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.keyframes { durationMillis = 1000; 1f at 0; 1f at 500; 0f at 501; 0f at 1000 }
+            ),
+            label = "caretAlpha"
+        )
+        // Keep the caret in view when the text is longer than the box.
+        LaunchedEffect(cursor, typed, layout) {
+            val l = layout ?: return@LaunchedEffect
+            if (typed.isEmpty()) return@LaunchedEffect
+            val rect = l.getCursorRect(cursor.coerceIn(0, l.layoutInput.text.length))
+            val viewport = boxScroll.viewportSize
+            if (rect.bottom > boxScroll.value + viewport) boxScroll.animateScrollTo(rect.bottom.toInt() - viewport)
+            else if (rect.top < boxScroll.value) boxScroll.animateScrollTo(rect.top.toInt())
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -197,11 +222,32 @@ fun TranslatorBar(
         ) {
             when {
                 locked -> Text("Translation is off in password fields", color = fg.copy(alpha = 0.6f), fontSize = 15.sp)
-                typed.isEmpty() -> Text("Type here to translate", color = fg.copy(alpha = 0.5f), fontSize = 15.sp)
-                else -> Text(
-                    typed.substring(0, cursor) + "\u258F" + typed.substring(cursor),
-                    color = fg, fontSize = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
-                )
+                typed.isEmpty() -> {
+                    Text("Type here to translate", color = fg.copy(alpha = 0.5f), fontSize = 15.sp)
+                    // Caret at the start of the empty box.
+                    Box(Modifier.width(2.dp).height(20.dp).background(fg.copy(alpha = caretAlpha)))
+                }
+                else -> Box(Modifier.heightIn(max = 96.dp).verticalScroll(boxScroll)) {
+                    androidx.compose.foundation.text.BasicText(
+                        typed,
+                        style = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 16.sp),
+                        onTextLayout = { layout = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(typed) {
+                                detectTapGestures { pos ->
+                                    layout?.let { onCursorMove(it.getOffsetForPosition(pos)) }
+                                }
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                layout?.let { l ->
+                                    val r = l.getCursorRect(cursor.coerceIn(0, typed.length))
+                                    drawRect(fg.copy(alpha = caretAlpha), topLeft = androidx.compose.ui.geometry.Offset(r.left, r.top), size = androidx.compose.ui.geometry.Size(2.dp.toPx(), r.height))
+                                }
+                            }
+                    )
+                }
             }
         }
         // Small line under the box: which engine is translating, or what went wrong.

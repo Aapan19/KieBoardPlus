@@ -940,6 +940,11 @@ class KiebordService : InputMethodService() {
                     onOpenClipboardSettings = ::openClipboardSettings,
                     translatorInputText = { translatorSandbox?.shownText.orEmpty() },
                     translatorInputCursor = { translatorSandbox?.shownCursor ?: 0 },
+                    onTranslatorCursorMove = { pos ->
+                        getTransliterationManager().reset()
+                        clearComposingState()
+                        translatorSandbox?.moveCursor(pos)
+                    },
                     isTranslatorBlocked = { InputModeResolver.isPasswordField(currentEditorInfoState) },
                     onTranslated = ::writeTranslationToRealField,
                     onTranslatorActiveChange = ::setTranslatorActive,
