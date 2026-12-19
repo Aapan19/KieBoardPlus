@@ -1,5 +1,6 @@
 package com.codepotro.borno.feature.ime.ui.translate
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.heightIn
