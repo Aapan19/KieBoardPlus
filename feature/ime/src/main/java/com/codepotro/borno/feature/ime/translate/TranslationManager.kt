@@ -15,10 +15,12 @@ object TranslationManager {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TranslationResult>?) = size > 64
     }
 
-    private fun isOnline(context: Context): Boolean {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    private fun isOnline(context: Context): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork ?: return false)
+        caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ?: false
+    } catch (e: SecurityException) {
+        true // the phone would not tell us; just try the online engines and let them fail normally
     }
 
     /**

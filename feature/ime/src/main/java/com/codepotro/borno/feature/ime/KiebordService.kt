@@ -4330,9 +4330,13 @@ class KiebordService : InputMethodService() {
 
                 val list = mutableListOf<SuggestionCandidate>()
 
-                val isBornoLayout = activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+                // Borno+ has the extra word lists and corrections. The original বর্ণ ফোনেটিক only joins in the
+                // English/Bangla suggestion style while Multilingual Typing is on.
+                val isBornoPlus = activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+                val isBornoLayout = isBornoPlus ||
+                    (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC && preferencesState.multilingualTyping)
                 val rememberedChoice = if (
-                    isBornoLayout && preferencesState.bornoRememberSuggestionChoice
+                    isBornoPlus && preferencesState.bornoRememberSuggestionChoice
                 ) bornoSuggestionChoiceRepo.getChoice(raw) else null
                 val isBornoRememberedChoice = !rememberedChoice.isNullOrEmpty()
 
@@ -4367,7 +4371,7 @@ class KiebordService : InputMethodService() {
 
                 // Keep curated aliases and all supplied dictionary alternatives after
                 // the default Bengali word, without moving the English spelling away.
-                val curatedAlias = if (isBornoLayout && preferencesState.phoneticAutoCorrect) {
+                val curatedAlias = if (isBornoPlus && preferencesState.phoneticAutoCorrect) {
                     PhoneticAutoCorrect.lookupBornoAlias(raw)
                 } else null
                 if (!curatedAlias.isNullOrEmpty() && list.none { it.text == curatedAlias }) {
@@ -4381,7 +4385,7 @@ class KiebordService : InputMethodService() {
                     )
                 }
 
-                val dictionaryMatches = if (isBornoLayout) BornoLexicon.lookup(raw) else emptyList()
+                val dictionaryMatches = if (isBornoPlus) BornoLexicon.lookup(raw) else emptyList()
                 for (word in dictionaryMatches) {
                     if (list.none { it.text == word }) {
                         list.add(
@@ -4499,7 +4503,7 @@ class KiebordService : InputMethodService() {
                 // Short English words (for example "a", "i", "be", "to") overlap
                 // with ordinary Banglish input. Keep their pronunciation available,
                 // but below the native phonetic candidates rather than overriding them.
-                if (isBornoLayout && raw.length < 3) {
+                if (isBornoPlus && raw.length < 3) {
                     val shortEnglishPronunciation = BornoLexicon.englishPronunciation(raw)
                     if (!shortEnglishPronunciation.isNullOrEmpty() &&
                         list.size < 12 && list.none { it.text == shortEnglishPronunciation }
