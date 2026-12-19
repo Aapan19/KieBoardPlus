@@ -5,10 +5,6 @@ plugins {
 }
 
 android {
-    // The Bergamot offline engine (libbergamot_jni.so) belongs only to the Lite edition; the Full edition uses ML Kit instead.
-    packaging {
-        if (!project.hasProperty("lite")) jniLibs.excludes += "**/libbergamot_jni.so"
-    }
     namespace = "com.codepotro.borno.kiebord"
     compileSdk = 36
     ndkVersion = "26.2.11394342"

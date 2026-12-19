@@ -182,7 +182,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 selected = engine.label,
                 options = TranslatorEngine.values().map { e ->
                     val ok = engineEnabled(settings, e)
-                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs the Lite+Bergamot APK (Android 9+, 64-bit)" else "Add an API key first", ok)
+                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs a 64-bit phone with Android 9 or newer" else "Add an API key first", ok)
                 },
                 onSelect = { index ->
                     val e = TranslatorEngine.values().getOrNull(index)
@@ -271,7 +271,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
             }
         }
         else SettingsBox {
-            SectionTitle("Bergamot is not in this app", "Install the Lite+Bergamot APK on a 64-bit phone with Android 9 or newer to use Bergamot.")
+            SectionTitle("Bergamot is not available", "Bergamot needs a 64-bit phone (arm64) with Android 9 or newer.")
         }
         }
         if (packTab == 0) {
