@@ -74,6 +74,7 @@ fun ClipboardPanelView(
     onClipClick: (ClipboardEntry) -> Unit,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteClip: (ClipboardEntry) -> Unit,
+    onEditClip: (ClipboardEntry) -> Unit = {},
     onClearAll: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
@@ -479,6 +480,48 @@ fun ClipboardPanelView(
                                     overflow = TextOverflow.Ellipsis,
                                     color = colorScheme.keyForeground
                                 )
+                            }
+                        }
+
+                        // Edit Button (text clips only): the keyboard then types into an edit box above the keys.
+                        if (!entry.isImage) {
+                            Button(
+                                onClick = {
+                                    onEditClip(entry)
+                                    previewEntry = null
+                                },
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colorScheme.keyBackground,
+                                    contentColor = colorScheme.keyForeground
+                                ),
+                                border = BorderStroke(1.dp, Color(0x26FFFFFF)),
+                                contentPadding = actionContentPadding,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = null,
+                                        tint = colorScheme.keyForeground,
+                                        modifier = Modifier.size(actionIconSize)
+                                    )
+                                    Spacer(modifier = Modifier.width(if (isCompact) 4.dp else 6.dp))
+                                    Text(
+                                        text = "Edit",
+                                        fontSize = actionFontSize,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = colorScheme.keyForeground
+                                    )
+                                }
                             }
                         }
 

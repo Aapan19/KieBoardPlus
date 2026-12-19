@@ -332,6 +332,22 @@ class SandboxedClipboardManager internal constructor(
         }
     }
 
+    /** Replaces the text of a text clip, keeping its pin and position. Returns false if nothing changed. */
+    fun updateClipText(id: String, newText: String): Boolean {
+        val trimmed = newText.trim()
+        val index = clips.indexOfFirst { it.id == id }
+        if (index < 0 || trimmed.isEmpty()) return false
+        val old = clips[index]
+        if (old.isImage || old.text == trimmed) return false
+        // If the edited text equals another clip, keep one copy (pinned if either was pinned).
+        val dupIndex = clips.indexOfFirst { it.id != id && !it.isImage && it.text == trimmed }
+        val pinned = old.isPinned || (dupIndex >= 0 && clips[dupIndex].isPinned)
+        clips[index] = old.copy(text = trimmed, isPinned = pinned, isOtp = isPotentialOtp(trimmed))
+        if (dupIndex >= 0) clips.removeAt(if (dupIndex > index) dupIndex else dupIndex)
+        saveClipsToDisk()
+        return true
+    }
+
     fun deleteClip(entry: ClipboardEntry) {
         if (entry.isImage) deleteImageFile(entry)
         clips.removeAll { it.id == entry.id }

@@ -9,6 +9,7 @@ on:
       - feature/word-backup
       - feature/bergamot
       - feature/borno-phonetic-layout
+      - feature/clipboard-edit
       - feature/clipboard-plus
       - feature/translator
       - feature/size-reduction

@@ -45,6 +45,13 @@ class TranslatorSandboxConnection : InputConnection {
         publish()
     }
 
+    /** Starts the box with existing text and the caret at its end (used to edit a clipboard entry). */
+    fun setText(value: String) {
+        text.setLength(0); text.append(value)
+        selStart = text.length; selEnd = selStart; compStart = -1; compEnd = -1
+        publish()
+    }
+
     fun clear() {
         text.setLength(0); selStart = 0; selEnd = 0; compStart = -1; compEnd = -1
         publish()

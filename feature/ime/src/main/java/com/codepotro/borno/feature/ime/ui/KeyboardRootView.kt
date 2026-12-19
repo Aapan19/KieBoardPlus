@@ -222,6 +222,10 @@ fun KeyboardRootView(
     onTranslatorSourceLanguage: (String) -> Unit = {},
     onOpenTranslatorSettings: () -> Unit = {},
     translatorResetTick: Int = 0,
+    clipboardEditActive: Boolean = false,
+    onStartClipboardEdit: (ClipboardEntry) -> Unit = {},
+    onSaveClipboardEdit: () -> Unit = {},
+    onCancelClipboardEdit: () -> Unit = {},
     onRequestImageAccess: () -> Unit = {},
     onOpenClipboardSettings: () -> Unit = {},
     lastDeletedBatch: String? = null,
@@ -1303,6 +1307,11 @@ fun KeyboardRootView(
                 onRequestImageAccess = onRequestImageAccess,
                 onTogglePin = { clip -> clipboardManager?.togglePin(clip) },
                 onDeleteClip = { clip -> clipboardManager?.deleteClip(clip) },
+                onEditClip = { clip ->
+                    isClipboardOpen = false
+                    isTranslatorOpen = false
+                    onStartClipboardEdit(clip)
+                },
                 onClearAll = { clipboardManager?.clearAllUnpinned() },
                 onOpenSettings = {
                     isClipboardOpen = false
@@ -1387,7 +1396,16 @@ fun KeyboardRootView(
                 )
             }
 
-            if (isTranslatorOpen) {
+            if (clipboardEditActive) {
+                com.codepotro.borno.feature.ime.ui.clipboard.ClipboardEditBar(
+                    text = translatorInputText,
+                    cursor = translatorInputCursor,
+                    onCursorMove = onTranslatorCursorMove,
+                    onSave = onSaveClipboardEdit,
+                    onCancel = onCancelClipboardEdit,
+                    modifier = Modifier.padding(start = topBarStartInset, end = topBarEndInset)
+                )
+            } else if (isTranslatorOpen) {
                 com.codepotro.borno.feature.ime.ui.translate.TranslatorBar(
                     inputText = translatorInputText,
                     inputCursor = translatorInputCursor,
