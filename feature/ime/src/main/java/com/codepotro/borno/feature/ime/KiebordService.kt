@@ -149,6 +149,7 @@ class KiebordService : InputMethodService() {
 
     private fun isPhoneticLayout(layout: KeyboardLayoutDef = activeLayout): Boolean {
         return layout.id == KiebordPreferences.LAYOUT_BN_BORNO ||
+                layout.id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC ||
                 layout.id == KiebordPreferences.LAYOUT_BN_AVRO
     }
 
@@ -265,8 +266,12 @@ class KiebordService : InputMethodService() {
 
     private val multilingualState = MultilingualState()
 
+    /** Borno+ and the original বর্ণ ফোনেটিক share keys, English/Bangla mixing and the phonetic suggestion strip. */
+    private fun isBornoFamilyLayout(id: String): Boolean =
+        id == KiebordPreferences.LAYOUT_BN_BORNO || id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC
+
     private fun isMultilingualActive(): Boolean =
-        preferencesState.multilingualTyping && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+        preferencesState.multilingualTyping && isBornoFamilyLayout(activeLayout.id)
 
     private fun isTypingEnglishInBorno(): Boolean =
         isMultilingualActive() && multilingualState.isEnglish
@@ -4007,7 +4012,7 @@ class KiebordService : InputMethodService() {
         }
 
         if (canLearnFromCurrentEditor() && preferencesState.learnedWordsEnabled &&
-            !(activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO && candidate.isEnglishCandidate) &&
+            !(isBornoFamilyLayout(activeLayout.id) && candidate.isEnglishCandidate) &&
             candidateText.length >= UserDictionaryRepository.MIN_LEARN_LENGTH
         ) {
             val prevWord = getPrecedingWord(excludeComposing = true)
@@ -4094,7 +4099,7 @@ class KiebordService : InputMethodService() {
     private fun isQwertyBasedLayout(layoutId: String): Boolean {
         val layout = if (layoutId == activeLayout.id) activeLayout else layoutRepo.getCachedLayout(layoutId)
         return layout?.isQwertyBased()
-            ?: (layoutId == "en_qwerty" || layoutId == "bn_borno" || layoutId == "bn_avro")
+            ?: (layoutId == "en_qwerty" || layoutId == "bn_borno" || layoutId == "bn_borno_phonetic" || layoutId == "bn_avro")
     }
 
     internal fun formatSuggestionCandidateCase(
@@ -4433,7 +4438,7 @@ class KiebordService : InputMethodService() {
                 }
 
                 // 2b. If phonetic auto-correct modified the word, offer literal uncorrected transliteration as alternative candidate
-                if (preferencesState.phoneticAutoCorrect && (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO || activeLayout.id == KiebordPreferences.LAYOUT_BN_AVRO)) {
+                if (preferencesState.phoneticAutoCorrect && (isBornoFamilyLayout(activeLayout.id) || activeLayout.id == KiebordPreferences.LAYOUT_BN_AVRO)) {
                     val literalTranslit = if (NativeEngine.isAvailable()) {
                         NativeEngine.transliterate(activeLayout.id, raw)
                     } else raw
@@ -4442,7 +4447,7 @@ class KiebordService : InputMethodService() {
                     }
                 }
 
-                val phoneticAlts = if (raw.isNotBlank() && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
+                val phoneticAlts = if (raw.isNotBlank() && isBornoFamilyLayout(activeLayout.id)) {
                     NativeEngine.queryTransliterationAlternatives(activeLayout.id, raw)
                         .filter { it.isNotEmpty() && it != primaryWord && !containsLatinText(it) }
                 } else emptyList()
@@ -4511,7 +4516,7 @@ class KiebordService : InputMethodService() {
 
                 // 5. Dictionary completions from bn.dict matching primary transliteration prefix
                 if (primaryWord.isNotEmpty() && list.size < 12) {
-                    val dictMatches = if (preferencesState.bengaliSmartPhonetic && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
+                    val dictMatches = if (preferencesState.bengaliSmartPhonetic && isBornoFamilyLayout(activeLayout.id)) {
                         NativeEngine.querySuggestions(primaryWord, activeLayout.id, 12)
                     } else {
                         NativeEngine.querySuggestions(primaryWord, "bn_exact", 12)

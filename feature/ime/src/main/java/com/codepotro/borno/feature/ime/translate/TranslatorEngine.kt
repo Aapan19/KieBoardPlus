@@ -1,15 +1,16 @@
 package com.codepotro.borno.feature.ime.translate
 
-/** Which engine translates. ML Kit is the default. */
+/** Which engine translates. Automatic is the default. */
 enum class TranslatorEngine(val id: String, val label: String, val needsKey: Boolean) {
+    // Order = the order shown in Settings.
     AUTOMATIC("auto", "Automatic", false),
     ML_KIT("mlkit", "ML Kit (Offline)", false),
-    GOOGLE("google", "Google Translate API", true),
+    BERGAMOT("bergamot", "Bergamot (Offline)", false),
     GEMINI("gemini", "Gemini", true),
     GROQ("groq", "Groq", true),
     OPENROUTER("openrouter", "OpenRouter", true),
-    BERGAMOT("bergamot", "Bergamot (Offline)", false),
     MYMEMORY("mymemory", "MyMemory (free, no key)", false),
+    GOOGLE("google", "Google Translate API", true),
     CHATGPT("chatgpt", "ChatGPT (OpenAI)", true),
     GROK("grok", "Grok (xAI)", true);
 

@@ -274,7 +274,7 @@ data class KeyboardLayoutDef(
         if (mode != null && (mode == "qwerty" || mode == "spatial" || mode == "direct" || mode == language.lowercase())) {
             return true
         }
-        if (id == "en_qwerty" || id == "bn_borno" || id == "bn_avro") return true
+        if (id == "en_qwerty" || id == "bn_borno" || id == "bn_borno_phonetic" || id == "bn_avro") return true
         return rows.any { row ->
             val charLabels = row.keys.filter { it.type == KeyType.CHARACTER }.map { it.label.lowercase() }
             charLabels.size >= 6 && charLabels.take(6) == listOf("q", "w", "e", "r", "t", "y")

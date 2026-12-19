@@ -311,8 +311,7 @@ class KiebordPreferencesRepository private constructor(
                 enabledLayoutIds = run {
                     val rawSet = prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                         KiebordPreferences.LAYOUT_EN_QWERTY,
-                        KiebordPreferences.LAYOUT_BN_BORNO,
-                        KiebordPreferences.LAYOUT_BN_NATIONAL
+                        KiebordPreferences.LAYOUT_BN_BORNO
                     )
                     val orderRaw = prefs[PreferencesKeys.ENABLED_LAYOUT_ORDER]
                     if (!orderRaw.isNullOrBlank()) {
@@ -577,8 +576,7 @@ class KiebordPreferencesRepository private constructor(
             prefs[PreferencesKeys.PRIMARY_LAYOUT_ID] = layoutId
             val currentEnabled = prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                 KiebordPreferences.LAYOUT_EN_QWERTY,
-                KiebordPreferences.LAYOUT_BN_BORNO,
-                KiebordPreferences.LAYOUT_BN_NATIONAL
+                KiebordPreferences.LAYOUT_BN_BORNO
             )
             if (!currentEnabled.contains(layoutId)) {
                 prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] = currentEnabled + layoutId
@@ -590,8 +588,7 @@ class KiebordPreferencesRepository private constructor(
         context.kiebordDataStore.edit { prefs ->
             val currentEnabled = (prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                 KiebordPreferences.LAYOUT_EN_QWERTY,
-                KiebordPreferences.LAYOUT_BN_BORNO,
-                KiebordPreferences.LAYOUT_BN_NATIONAL
+                KiebordPreferences.LAYOUT_BN_BORNO
             )).toMutableSet()
 
             if (enabled) {
@@ -637,8 +634,7 @@ class KiebordPreferencesRepository private constructor(
         context.kiebordDataStore.edit { prefs ->
             val currentEnabled = (prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                 KiebordPreferences.LAYOUT_EN_QWERTY,
-                KiebordPreferences.LAYOUT_BN_BORNO,
-                KiebordPreferences.LAYOUT_BN_NATIONAL
+                KiebordPreferences.LAYOUT_BN_BORNO
             )).toMutableSet()
 
             val changed = currentEnabled.removeAll(toRemove)

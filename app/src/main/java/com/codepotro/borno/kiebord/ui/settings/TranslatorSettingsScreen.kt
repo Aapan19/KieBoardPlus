@@ -7,6 +7,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.Icons
@@ -110,13 +112,13 @@ private data class DropdownOption(val title: String, val note: String?, val enab
 private fun DropdownField(label: String, selected: String, options: List<DropdownOption>, onSelect: (Int) -> Unit) {
     val colors = LocalSettingsColors.current
     var open by remember { mutableStateOf(false) }
-    Box {
+    Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .border(1.dp, colors.cardBorder, RoundedCornerShape(14.dp))
-                .clickable { open = true }
+                .clickable { open = !open }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -126,20 +128,39 @@ private fun DropdownField(label: String, selected: String, options: List<Dropdow
             }
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = colors.textSecondary)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    // The list opens right under the field, inside the page, so it always appears where the field is.
+    AnimatedVisibility(visible = open) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, colors.cardBorder, RoundedCornerShape(14.dp))
+        ) {
             options.forEachIndexed { index, option ->
-                DropdownMenuItem(
-                    enabled = option.enabled,
-                    onClick = { open = false; onSelect(index) },
-                    text = {
-                        Column {
-                            Text(option.title, fontSize = 15.sp)
-                            if (option.note != null) Text(option.note, fontSize = 12.sp)
-                        }
+                if (index > 0) HorizontalDivider(color = colors.divider)
+                val isSelected = option.title == selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = option.enabled) { open = false; onSelect(index) }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            option.title,
+                            color = if (option.enabled) colors.textPrimary else colors.textSecondary.copy(alpha = 0.6f),
+                            fontSize = 15.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                        if (option.note != null) Text(option.note, color = colors.textSecondary, fontSize = 12.sp)
                     }
-                )
+                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = colors.textPrimary)
+                }
             }
         }
+    }
     }
 }
 
@@ -176,13 +197,13 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SettingsBox {
-            SectionTitle("Translation engine", "Default: ML Kit (offline). To use an online engine, add its key on the API page first.")
+            SectionTitle("Translation engine", "Default: Automatic. To use an online engine, add its key on the API page first.")
             DropdownField(
                 label = "Engine",
-                selected = engine.label,
+                selected = if (engine == TranslatorEngine.AUTOMATIC) "Automatic (Default)" else engine.label,
                 options = TranslatorEngine.values().map { e ->
                     val ok = engineEnabled(settings, e)
-                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs a 64-bit phone with Android 9 or newer" else "Add an API key first", ok)
+                    DropdownOption(if (e == TranslatorEngine.AUTOMATIC) "Automatic (Default)" else e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs a 64-bit phone with Android 9 or newer" else "Add an API key first", ok)
                 },
                 onSelect = { index ->
                     val e = TranslatorEngine.values().getOrNull(index)

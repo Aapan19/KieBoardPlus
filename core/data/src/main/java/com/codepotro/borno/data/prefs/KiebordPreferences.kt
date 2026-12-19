@@ -54,8 +54,7 @@ data class KiebordPreferences(
     val primaryLayoutId: String = LAYOUT_EN_QWERTY,
     val enabledLayoutIds: Set<String> = linkedSetOf(
         LAYOUT_EN_QWERTY,
-        LAYOUT_BN_BORNO,
-        LAYOUT_BN_NATIONAL
+        LAYOUT_BN_BORNO
     ),
 
     // Corrections & Suggestions
@@ -160,6 +159,7 @@ data class KiebordPreferences(
 
         const val LAYOUT_EN_QWERTY = "en_qwerty"
         const val LAYOUT_BN_BORNO = "bn_borno"
+        const val LAYOUT_BN_BORNO_PHONETIC = "bn_borno_phonetic" // original upstream বর্ণ ফোনেটিক
         const val LAYOUT_BN_AVRO = "bn_avro"
         const val LAYOUT_BN_PROBHAT = "bn_probhat"
         const val LAYOUT_BN_NATIONAL = "bn_national"
