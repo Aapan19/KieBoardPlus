@@ -35,6 +35,7 @@ object TranslationManager {
                 TranslatorEngine.ML_KIT -> TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT)
                 TranslatorEngine.BERGAMOT -> TranslationResult(BergamotTranslator.translate(context, text, from, to), TranslatorEngine.BERGAMOT)
                 TranslatorEngine.AUTOMATIC -> {
+                    // 1) online engines that have a key (Gemini, Groq, then the others), 2) ML Kit, 3) Bergamot.
                     var online: TranslationResult? = null
                     if (isOnline(context)) {
                         for (engine in TranslatorEngine.onlineEngines) {
@@ -43,13 +44,7 @@ object TranslationManager {
                             if (online != null) break
                         }
                     }
-                    online ?: if (MlKitTranslator.AVAILABLE) {
-                        TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT, fellBack = true)
-                    } else if (BergamotTranslator.AVAILABLE && bergamotReady(context, from, to)) {
-                        TranslationResult(BergamotTranslator.translate(context, text, from, to), TranslatorEngine.BERGAMOT, fellBack = true)
-                    } else {
-                        throw TranslationException("No online engine worked (offline or all failed)", TranslationException.Kind.NETWORK)
-                    }
+                    online ?: offlineFallback(context, text, from, to)
                 }
                 else -> {
                     if (chosen != TranslatorEngine.MYMEMORY && !settings.hasKey(chosen)) throw TranslationException("No API key", TranslationException.Kind.BAD_KEY)
@@ -60,6 +55,19 @@ object TranslationManager {
         // Results that fell back to ML Kit are not cached, so the online engine is retried next time.
         if (!fresh.fellBack) synchronized(cache) { cache[cacheKey] = fresh }
         return fresh
+    }
+
+    /** Offline engines in order: ML Kit first (Full edition only), then Bergamot. Throws the last problem if none works. */
+    private suspend fun offlineFallback(context: Context, text: String, from: TranslatorLanguage, to: TranslatorLanguage): TranslationResult {
+        var last: Exception? = null
+        if (MlKitTranslator.AVAILABLE) {
+            try { return TranslationResult(MlKitTranslator.translate(text, from, to), TranslatorEngine.ML_KIT, fellBack = true) } catch (e: Exception) { last = e }
+        }
+        if (BergamotTranslator.AVAILABLE) {
+            try { return TranslationResult(BergamotTranslator.translate(context, text, from, to), TranslatorEngine.BERGAMOT, fellBack = true) } catch (e: Exception) { last = e }
+        }
+        throw (last as? TranslationException)
+            ?: TranslationException(last?.message ?: "No online engine worked and no offline engine is available", TranslationException.Kind.NETWORK)
     }
 
     private fun bergamotReady(context: Context, from: TranslatorLanguage, to: TranslatorLanguage) =

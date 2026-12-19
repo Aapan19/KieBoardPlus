@@ -38,6 +38,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,7 +99,7 @@ private fun engineEnabled(settings: TranslatorSettings, engine: TranslatorEngine
     TranslatorEngine.ML_KIT -> MlKitTranslator.AVAILABLE
     TranslatorEngine.BERGAMOT -> BergamotTranslator.AVAILABLE
     TranslatorEngine.MYMEMORY -> true
-    TranslatorEngine.AUTOMATIC -> settings.anyKeyPresent()
+    TranslatorEngine.AUTOMATIC -> settings.anyKeyPresent() || MlKitTranslator.AVAILABLE || BergamotTranslator.AVAILABLE
     else -> settings.hasKey(engine)
 }
 
@@ -155,6 +157,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     val packs = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
     var lastError by remember { mutableStateOf("") }
+    var packTab by remember { mutableStateOf(if (MlKitTranslator.AVAILABLE) 0 else 1) } // 0 = ML Kit, 1 = Bergamot
     val bPacks = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
     val bProgress = remember { mutableStateMapOf<TranslatorLanguage, Float>() }
     var bError by remember { mutableStateOf("") }
@@ -179,7 +182,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 selected = engine.label,
                 options = TranslatorEngine.values().map { e ->
                     val ok = engineEnabled(settings, e)
-                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs Android 9+ on a 64-bit phone" else "Add an API key first", ok)
+                    DropdownOption(e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs the Lite+Bergamot APK (Android 9+, 64-bit)" else "Add an API key first", ok)
                 },
                 onSelect = { index ->
                     val e = TranslatorEngine.values().getOrNull(index)
@@ -188,7 +191,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
             )
             if (engine == TranslatorEngine.AUTOMATIC) {
                 Spacer(Modifier.height(6.dp))
-                Text("Uses online engines that have a key; falls back to ML Kit when offline or on failure.", color = colors.textSecondary, fontSize = 12.sp)
+                Text("Tries online engines that have a key (Gemini, Groq, then the others). If none works (no key, expired key, server problem or no internet) it uses ML Kit, then Bergamot.", color = colors.textSecondary, fontSize = 12.sp)
             }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(onClick = onOpenApi, modifier = Modifier.fillMaxWidth()) { Text("Add / verify API keys") }
@@ -216,6 +219,14 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
             }
         }
 
+        SettingsBox {
+            SectionTitle("Offline language packs")
+            TabRow(selectedTabIndex = packTab, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
+                Tab(selected = packTab == 0, onClick = { packTab = 0 }, text = { Text("ML Kit") })
+                Tab(selected = packTab == 1, onClick = { packTab = 1 }, text = { Text("Bergamot") })
+            }
+        }
+        if (packTab == 1) {
         if (BergamotTranslator.AVAILABLE) SettingsBox {
             SectionTitle("Bergamot language packs", "Free offline engine by Mozilla (open source). Each pack holds both directions with English and is about 40-90 MB, downloaded once over Wi-Fi/data. Other pairs go through English. Translation models: Mozilla Firefox Translations (MPL-2.0).")
             if (bError.isNotEmpty()) {
@@ -259,9 +270,14 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 }
             }
         }
+        else SettingsBox {
+            SectionTitle("Bergamot is not in this app", "Install the Lite+Bergamot APK on a 64-bit phone with Android 9 or newer to use Bergamot.")
+        }
+        }
+        if (packTab == 0) {
         if (!MlKitTranslator.AVAILABLE) {
             SettingsBox {
-                SectionTitle("Offline translation", "This is the Lite edition: ML Kit is not included, which keeps the app small. Use the Bergamot packs (if shown) or install the Full edition to translate without internet.")
+                SectionTitle("Offline translation", "This is the Lite edition: ML Kit is not included, which keeps the app small. Use the Bergamot tab or install the Full edition to use ML Kit.")
             }
         } else SettingsBox {
             SectionTitle("Offline language packs", "ML Kit needs a pack for each language to translate offline (about 30 MB each). English is built in.")
@@ -307,6 +323,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
         Spacer(Modifier.height(24.dp))
     }
