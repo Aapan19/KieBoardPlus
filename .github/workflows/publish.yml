@@ -61,7 +61,7 @@ jobs:
           CCACHE: "1"
         run: |
           sudo apt-get -y install cmake ninja-build ccache >/dev/null
-          ./scripts/build-bergamot.sh
+          bash scripts/build-bergamot.sh
 
       - name: Prepare release signing key
         env:
