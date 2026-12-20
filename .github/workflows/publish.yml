@@ -48,37 +48,96 @@ jobs:
           echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;26.2.11394342"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.2.11394342" >> $GITHUB_ENV
 
-      - name: Decode Release Keystore
-        run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > $RUNNER_TEMP/release.jks
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+      - name: Cache ccache (Bergamot)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-bergamot-${{ hashFiles('scripts/build-bergamot.sh') }}
+          restore-keys: ccache-bergamot-
 
-      - name: Build Signed APK
+      - name: Build Bergamot offline engine (arm64)
         env:
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.3.13750724
+          CCACHE: "1"
+        run: |
+          sudo apt-get -y install cmake ninja-build ccache >/dev/null
+          ./scripts/build-bergamot.sh
+
+      - name: Prepare release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease --no-daemon
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            test -s "$RUNNER_TEMP/release.jks"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            echo "Using your persistent release key from repository secrets."
+          else
+            echo "::warning::No signing secrets found. Using a temporary key: the APKs install fine, but a later build signed with a different key cannot update over this one (uninstall first). Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD secrets to keep one permanent key."
+            KEYSTORE_PASSWORD="temporary-key-pass"; KEY_ALIAS="temporary"; KEY_PASSWORD="temporary-key-pass"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Kiebord Temporary"
+          fi
+          {
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "KEY_ALIAS=$KEY_ALIAS"
+            echo "KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
 
-      - name: Rename APK with Version Tag
+      - name: Build Signed APK
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
         run: |
           VERSION="${GITHUB_REF_NAME:-$GITHUB_SHA}"
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Kiebord-${VERSION}.apk
+          VERSION="${VERSION//\//-}"
+          mkdir -p out
+          # Main APK = Full (ML Kit + Bergamot offline engines, the default).
+          # Optional smaller APK = Lite (Bergamot only; no ML Kit). Both download language models on demand.
+          ./gradlew assembleRelease --no-daemon -Plite=true
+          for abi in arm64-v8a armeabi-v7a; do
+            cp app/build/outputs/apk/release/app-${abi}-release.apk out/Kiebord-${VERSION}-lite-${abi}.apk
+          done
+          ./gradlew assembleRelease --no-daemon
+          for abi in arm64-v8a armeabi-v7a; do
+            cp app/build/outputs/apk/release/app-${abi}-release.apk out/Kiebord-${VERSION}-full-${abi}.apk
+          done
+
+      - name: Report what takes space inside the APK
+        run: |
+          python3 - <<'PY'
+          import zipfile, glob, collections
+          for apk in sorted(glob.glob("out/Kiebord-*.apk")):
+              z = zipfile.ZipFile(apk)
+              infos = z.infolist()
+              total = sum(i.compress_size for i in infos)
+              print("=== %s  file=%d bytes  entries=%d" % (apk, __import__("os").path.getsize(apk), len(infos)))
+              groups = collections.Counter()
+              for i in infos:
+                  top = i.filename.split("/")[0]
+                  if top == "lib": top = "lib/" + i.filename.split("/")[1]
+                  groups[top] += i.compress_size
+              for k, v in groups.most_common(6):
+                  print("  group %-28s %9.2f MB" % (k, v/1048576))
+              print("  -- biggest 8 entries (compressed MB):")
+              for i in sorted(infos, key=lambda i: -i.compress_size)[:8]:
+                  print("  %7.2f  %s" % (i.compress_size/1048576, i.filename))
+          PY
 
       - name: Upload APK to Workflow Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Kiebord-release-apk
-          path: app/build/outputs/apk/release/Kiebord-*.apk
+          path: out/Kiebord-*.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/Kiebord-*.apk
+          files: out/Kiebord-*.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

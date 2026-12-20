@@ -61,6 +61,7 @@ data class KiebordPreferences(
     // Corrections & Suggestions
     val suggestionsEnabled: Boolean = true,
     val nextWordPrediction: Boolean = true,
+    val multilingualTyping: Boolean = false,
     val phoneticAutoCorrect: Boolean = true,
     val bengaliSmartPhonetic: Boolean = true,
     val bengaliShowRawInputCandidate: Boolean = true,
@@ -81,14 +82,14 @@ data class KiebordPreferences(
 
     // Toolbar rearrangement persistence
     val pinnedTools: List<String> = listOf("EMOJI", "TEXT_EDIT", "NUMBER_PAD", "CLIPBOARD", "SETTINGS"),
-    val drawerTools: List<String> = listOf("RESIZER", "FLOATING", "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "THEME_TOGGLE", "TRADITIONAL_MODE", "UNDO", "REDO", "EMOJI_ROW_TOGGLE"),
+    val drawerTools: List<String> = listOf("RESIZER", "FLOATING", "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "THEME_TOGGLE", "TRADITIONAL_MODE", "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "TRANSLATE"),
 
     // Voice Typing
     val voiceTypingEnabled: Boolean = true,
     val voiceTypingProvider: String = VOICE_PROVIDER_GOOGLE,
 
-    val autoDeleteRecentClips: Boolean = false,
-    val autoDeleteRecentClipsDurationHours: Int = 24,
+    val autoDeleteRecentClips: Boolean = true,
+    val autoDeleteRecentClipsDurationHours: Int = 48,
 
     // Layout-specific dynamic extra row overrides ("${layoutId}_${rowId}" -> Boolean)
     val extraRowOverrides: Map<String, Boolean> = emptyMap(),
