@@ -2,7 +2,9 @@ package com.codepotro.borno.feature.ime.ui.suggestion
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,15 +57,21 @@ data class SuggestionCandidate(
     val isEnglishCandidate: Boolean = false
 )
 
-/** Quick fade + tiny rise when a suggestion first appears (about 130 ms). */
+/** PowerPoint-style "wipe from left": text is revealed left to right in about 150 ms. */
 @Composable
 private fun Modifier.chipAppear(enabled: Boolean): Modifier {
     if (!enabled) return this
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(130)) }
-    return this.graphicsLayer {
-        alpha = progress.value
-        translationY = (1f - progress.value) * 4.dp.toPx()
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(150, easing = LinearOutSlowInEasing)) }
+    return this.drawWithContent {
+        val p = progress.value
+        if (p >= 1f) {
+            drawContent()
+        } else {
+            clipRect(left = 0f, top = 0f, right = size.width * p, bottom = size.height) {
+                this@drawWithContent.drawContent()
+            }
+        }
     }
 }
 
