@@ -3,8 +3,7 @@ package com.codepotro.borno.feature.ime.ui.suggestion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,21 +56,20 @@ data class SuggestionCandidate(
     val isEnglishCandidate: Boolean = false
 )
 
-/** PowerPoint-style "wipe from left": text is revealed left to right in about 150 ms. */
+/**
+ * Gboard-style toolbar transition: when this content is first composed (suggestions replacing the
+ * tool icons, or the icons coming back) it fades in while sliding a few dp in from the left.
+ * About 170 ms, so it never feels slow.
+ */
 @Composable
-private fun Modifier.chipAppear(enabled: Boolean): Modifier {
+fun Modifier.slideFadeIn(enabled: Boolean): Modifier {
     if (!enabled) return this
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(150, easing = LinearOutSlowInEasing)) }
-    return this.drawWithContent {
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(170, easing = LinearOutSlowInEasing)) }
+    return this.graphicsLayer {
         val p = progress.value
-        if (p >= 1f) {
-            drawContent()
-        } else {
-            clipRect(left = 0f, top = 0f, right = size.width * p, bottom = size.height) {
-                this@drawWithContent.drawContent()
-            }
-        }
+        alpha = p
+        translationX = (p - 1f) * 28.dp.toPx()
     }
 }
 
@@ -98,6 +96,7 @@ fun SuggestionStripView(
 
     BoxWithConstraints(
         modifier = modifier
+            .slideFadeIn(animate)
             .fillMaxHeight()
             .padding(vertical = (2 * scaleFactor).coerceIn(1f, 3f).dp)
     ) {
@@ -289,7 +288,6 @@ fun SuggestionStripView(
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
-                                    .chipAppear(animate)
                                     .clip(RoundedCornerShape(cornerRadius))
                                     .then(chipClickModifier)
                                     .padding(horizontal = (12 * effectiveScale).coerceIn(6f, 16f).dp),
@@ -350,7 +348,6 @@ fun SuggestionStripView(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .chipAppear(animate)
                                     .clip(RoundedCornerShape(cornerRadius))
                                     .then(chipClickModifier)
                                     .padding(horizontal = (4 * effectiveScale).coerceIn(2f, 6f).dp),

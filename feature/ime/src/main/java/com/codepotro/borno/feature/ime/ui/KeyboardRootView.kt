@@ -1,6 +1,7 @@
 package com.codepotro.borno.feature.ime.ui
 
 import androidx.compose.animation.core.Animatable
+import com.codepotro.borno.feature.ime.ui.suggestion.slideFadeIn
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -1774,6 +1775,7 @@ fun KeyboardRootView(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .slideFadeIn(animationsEnabled)
                         )
                     }
 
