@@ -44,6 +44,7 @@ import com.codepotro.borno.feature.ime.hardware.HardwareKeyboardDetector
 fun PreferencesScreen(
     preferences: KiebordPreferences,
     onUpdateMultilingualTyping: (Boolean) -> Unit = {},
+    onUpdateAnimations: (Boolean) -> Unit = {},
     onUpdateVibrate: (Boolean) -> Unit,
     onUpdateVibrationType: (String) -> Unit = {},
     onUpdateVibrationStrength: (Int) -> Unit,
@@ -88,6 +89,18 @@ fun PreferencesScreen(
                 checked = preferences.multilingualTyping,
                 position = GroupPosition.ALONE,
                 onCheckedChange = onUpdateMultilingualTyping
+            )
+        }
+
+        SettingsCategoryHeader(title = "Animations")
+
+        SettingsGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+            SettingsToggleItem(
+                title = "Smooth Animations",
+                subtitle = "Quick, light transitions in settings and the suggestion bar",
+                checked = preferences.animationsEnabled,
+                position = GroupPosition.ALONE,
+                onCheckedChange = onUpdateAnimations
             )
         }
 

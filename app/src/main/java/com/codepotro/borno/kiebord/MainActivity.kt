@@ -11,6 +11,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -506,12 +508,14 @@ fun KiebordSettingsApp(
             AnimatedContent(
                 targetState = currentScreen,
                 transitionSpec = {
-                    if (targetState == SettingsScreen.Main) {
-                        (slideInHorizontally { -it / 3 } + fadeIn(tween(220))) togetherWith
-                                (slideOutHorizontally { it } + fadeOut(tween(180)))
+                    if (!preferences.animationsEnabled) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else if (targetState == SettingsScreen.Main) {
+                        (slideInHorizontally(tween(200)) { -it / 4 } + fadeIn(tween(180))) togetherWith
+                                (slideOutHorizontally(tween(200)) { it / 3 } + fadeOut(tween(140)))
                     } else {
-                        (slideInHorizontally { it } + fadeIn(tween(220))) togetherWith
-                                (slideOutHorizontally { -it / 3 } + fadeOut(tween(180)))
+                        (slideInHorizontally(tween(200)) { it / 3 } + fadeIn(tween(180))) togetherWith
+                                (slideOutHorizontally(tween(200)) { -it / 4 } + fadeOut(tween(140)))
                     }
                 },
                 label = "SettingsInnerContentTransition"
@@ -615,6 +619,9 @@ fun KiebordSettingsApp(
                             preferences = preferences,
                             onUpdateMultilingualTyping = { enabled ->
                                 scope.launch { preferencesRepo.updateMultilingualTyping(enabled) }
+                            },
+                            onUpdateAnimations = { enabled ->
+                                scope.launch { preferencesRepo.updateAnimationsEnabled(enabled) }
                             },
                             onUpdateVibrate = { enabled ->
                                 scope.launch { preferencesRepo.updateVibrateOnKeypress(enabled) }

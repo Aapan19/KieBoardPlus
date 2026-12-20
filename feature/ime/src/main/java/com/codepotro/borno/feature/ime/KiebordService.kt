@@ -951,6 +951,7 @@ class KiebordService : InputMethodService() {
                     onSpacebarTrackpadEnd = ::handleSpacebarTrackpadEnd,
                     suggestions = activeSuggestions,
                     suggestionBarMode = preferencesState.suggestionBarMode,
+                    animationsEnabled = preferencesState.animationsEnabled,
                     onCandidateSelect = ::handleCandidateSelect,
                     hasPersonalMapping = { word ->
                         personalDictionaryRepo.findByWord(word, resolvePersonalDictLanguage()) != null

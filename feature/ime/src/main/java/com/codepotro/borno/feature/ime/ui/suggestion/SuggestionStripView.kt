@@ -1,5 +1,8 @@
 package com.codepotro.borno.feature.ime.ui.suggestion
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +55,18 @@ data class SuggestionCandidate(
     val isEnglishCandidate: Boolean = false
 )
 
+/** Quick fade + tiny rise when a suggestion first appears (about 130 ms). */
+@Composable
+private fun Modifier.chipAppear(enabled: Boolean): Modifier {
+    if (!enabled) return this
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(130)) }
+    return this.graphicsLayer {
+        alpha = progress.value
+        translationY = (1f - progress.value) * 4.dp.toPx()
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SuggestionStripView(
@@ -64,6 +79,7 @@ fun SuggestionStripView(
     isFloating: Boolean = false,
     maxVisibleCandidates: Int = 3,
     onExpandToggle: (() -> Unit)? = null,
+    animate: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     if (candidates.isEmpty()) return
@@ -265,6 +281,7 @@ fun SuggestionStripView(
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
+                                    .chipAppear(animate)
                                     .clip(RoundedCornerShape(cornerRadius))
                                     .then(chipClickModifier)
                                     .padding(horizontal = (12 * effectiveScale).coerceIn(6f, 16f).dp),
@@ -325,6 +342,7 @@ fun SuggestionStripView(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
+                                    .chipAppear(animate)
                                     .clip(RoundedCornerShape(cornerRadius))
                                     .then(chipClickModifier)
                                     .padding(horizontal = (4 * effectiveScale).coerceIn(2f, 6f).dp),

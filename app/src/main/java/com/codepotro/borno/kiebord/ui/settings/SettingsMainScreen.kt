@@ -153,59 +153,9 @@ fun SettingsMainScreen(
                     }
                 }
             }
-        } else {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.activeCardBg),
-                border = BorderStroke(1.dp, colors.activeCardBorder)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_launcher_foreground),
-                        contentDescription = "KieBoard+ Logo",
-                        modifier = Modifier.size(36.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "KieBoard+ is Active",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.activeCardText
-                        )
-                        Text(
-                            text = "Ready to type in all applications",
-                            fontSize = 12.sp,
-                            color = colors.activeCardSubtext
-                        )
-                    }
-                    Button(
-                        onClick = { onNavigate(SettingsScreen.Onboarding) },
-                        shape = CircleShape,
-                        modifier = Modifier.height(36.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.activeBtnBg,
-                            contentColor = colors.activeBtnText
-                        ),
-                        border = BorderStroke(1.dp, colors.activeBtnBorder)
-                    ) {
-                        Text(
-                            text = "Wizard",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        if (!isImeEnabled || !isImeSelected) Spacer(modifier = Modifier.height(16.dp))
 
         SettingsGroup {
             SettingsNavigationItem(

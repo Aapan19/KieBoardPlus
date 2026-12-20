@@ -13,6 +13,7 @@ on:
       - chore/licenses-bergamot
       - feature/logo-notext
       - feature/engine-label-toggle
+      - feature/smooth-animations
       - feature/clipboard-plus
       - feature/translator
       - feature/size-reduction
