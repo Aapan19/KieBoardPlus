@@ -252,9 +252,10 @@ fun TranslatorBar(
             }
         }
         // Small line under the box: which engine is translating, or what went wrong.
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        val infoLine = message ?: if (settings.showEngineName) engineLabel(settings, usedEngine, fellBack, busy) else null
+        if (infoLine != null || needsPackHelp) Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                message ?: engineLabel(settings, usedEngine, fellBack, busy),
+                infoLine.orEmpty(),
                 color = fg.copy(alpha = if (message != null) 0.9f else 0.55f),
                 fontSize = 11.sp,
                 maxLines = 1,

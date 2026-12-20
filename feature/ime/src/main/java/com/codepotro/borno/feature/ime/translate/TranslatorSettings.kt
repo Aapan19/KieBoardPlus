@@ -62,6 +62,11 @@ class TranslatorSettings private constructor(private val prefs: SharedPreference
     }
 
     /** True when at least one online engine has a key, which Automatic mode needs. */
+    /** Whether the small "engine · model" line is shown under the translator box. On by default. */
+    var showEngineName: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_ENGINE, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHOW_ENGINE, value).apply()
+
     fun anyKeyPresent(): Boolean = TranslatorEngine.onlineEngines.any { hasKey(it) }
 
     companion object {
@@ -69,6 +74,7 @@ class TranslatorSettings private constructor(private val prefs: SharedPreference
         private const val KEY_SOURCE = "source"
         private const val KEY_TARGET = "target"
         private const val KEY_STYLE = "style"
+        private const val KEY_SHOW_ENGINE = "show_engine_name"
         private const val KEY_PREFIX = "key_"
         private const val KEY_MODEL = "model_"
         private const val KEY_VERIFIED = "verified_keys"

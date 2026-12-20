@@ -175,6 +175,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     var source by remember { mutableStateOf(settings.source) }
     var target by remember { mutableStateOf(settings.target) }
     var style by remember { mutableStateOf(settings.style) }
+    var showEngineName by remember { mutableStateOf(settings.showEngineName) }
     var picking by remember { mutableStateOf<String?>(null) }
     val packs = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
     var lastError by remember { mutableStateOf("") }
@@ -227,6 +228,14 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 onSelect = { index -> TranslationStyle.values().getOrNull(index)?.let { style = it; settings.style = it } }
             )
         }
+
+        SettingsToggleItem(
+            title = "Show engine and model name",
+            subtitle = "Small line under the translator box, like \"Gemini · gemini-flash-lite-latest\". Errors are always shown.",
+            checked = showEngineName,
+            position = GroupPosition.ALONE,
+            onCheckedChange = { showEngineName = it; settings.showEngineName = it }
+        )
 
         SettingsBox {
             SectionTitle("Default languages")
