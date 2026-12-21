@@ -4257,7 +4257,7 @@ class KiebordService : InputMethodService() {
                 val personalPrefixes = (if (raw.isNotBlank()) personalDictionaryRepo.getPrefixMatches(raw, "bn", 3) else emptyList()) +
                         (if (primaryWord.isNotEmpty()) personalDictionaryRepo.getPrefixMatches(primaryWord, "bn", 3) else emptyList())
                 for (entry in personalPrefixes) {
-                    if (list.size < 12 && list.none { it.text == entry.word }) {
+                    if (list.size < 16 && list.none { it.text == entry.word }) {
                         list.add(SuggestionCandidate(text = entry.word, isPrimary = false, isLearned = true))
                     }
                 }
@@ -4300,7 +4300,7 @@ class KiebordService : InputMethodService() {
                     }
 
                     for (w in learnedCandidates.distinct()) {
-                        if (w != primaryWord && list.size < 12 && list.none { it.text == w }) {
+                        if (w != primaryWord && list.size < 16 && list.none { it.text == w }) {
                             list.add(SuggestionCandidate(text = w, isPrimary = false))
                         }
                     }
@@ -4311,7 +4311,7 @@ class KiebordService : InputMethodService() {
                         raw.contains("oi", ignoreCase = true) ||
                         (raw.contains("ri") && !raw.contains("rri"))
                 for ((idx, alt) in phoneticAlts.withIndex()) {
-                    if (list.size < 12 && list.none { it.text == alt }) {
+                    if (list.size < 16 && list.none { it.text == alt }) {
                         val isLearned = userDictionaryRepo.isLearned(alt)
                         val isDirectComplexKarAlt = hasComplexKarLower && idx == 0
                         // Keep whole-word phonetic alternatives even when absent from the dictionary.
@@ -4327,7 +4327,7 @@ class KiebordService : InputMethodService() {
                 if (isBornoLayout && raw.length < 3) {
                     val shortEnglishPronunciation = BornoLexicon.englishPronunciation(raw)
                     if (!shortEnglishPronunciation.isNullOrEmpty() &&
-                        list.size < 12 && list.none { it.text == shortEnglishPronunciation }
+                        list.size < 16 && list.none { it.text == shortEnglishPronunciation }
                     ) {
                         list.add(
                             SuggestionCandidate(
@@ -4340,15 +4340,15 @@ class KiebordService : InputMethodService() {
                 }
 
                 // 5. Dictionary completions from bn.dict matching primary transliteration prefix
-                if (primaryWord.isNotEmpty() && list.size < 12) {
+                if (primaryWord.isNotEmpty() && list.size < 16) {
                     val dictMatches = if (preferencesState.bengaliSmartPhonetic && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
-                        NativeEngine.querySuggestions(primaryWord, activeLayout.id, 12)
+                        NativeEngine.querySuggestions(primaryWord, activeLayout.id, 16)
                     } else {
-                        NativeEngine.querySuggestions(primaryWord, "bn_exact", 12)
+                        NativeEngine.querySuggestions(primaryWord, "bn_exact", 16)
                     }.filter { it != primaryWord && !containsLatinText(it) }
 
                     for (match in dictMatches) {
-                        if (list.size < 12 && list.none { it.text == match }) {
+                        if (list.size < 16 && list.none { it.text == match }) {
                             list.add(SuggestionCandidate(text = match, isPrimary = false))
                         }
                     }
