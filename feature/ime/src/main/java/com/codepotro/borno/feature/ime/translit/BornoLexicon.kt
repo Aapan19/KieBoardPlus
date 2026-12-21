@@ -34,6 +34,13 @@ internal class BornoLexiconIndex {
         }
     }
 
+    /** Replace a key's candidate list with an explicitly curated priority order. */
+    fun setBanglishCandidates(raw: String, candidates: List<String>) {
+        if (raw.isBlank()) return
+        val unique = candidates.filter { it.isNotBlank() }.distinct().map(::pooledWord)
+        if (unique.isNotEmpty()) banglish[raw] = ArrayList(unique)
+    }
+
     fun addEnglishPronunciation(raw: String, bengaliPronunciation: String) {
         if (raw.isBlank() || bengaliPronunciation.isBlank()) return
         val key = raw.lowercase(Locale.ROOT)
@@ -154,6 +161,20 @@ object BornoLexicon {
                         loadedIndex.addEnglishPronunciation(raw, word)
                     }
                 }
+            }
+            // Explicit pronunciation overrides are applied last so broad/generated
+            // dictionary rows cannot replace the intended Borno+ candidate order.
+            val curatedCandidates = mapOf(
+                "release" to listOf("রিলিজ"),
+                "ri" to listOf("ঋ", "রি", "রী"),
+                "rI" to listOf("ঋ", "রি", "রী"),
+                "ekoi" to listOf("একই"),
+                "tintai" to listOf("তিনটাই"),
+                "tinTai" to listOf("তিনটাই"),
+                "tInTai" to listOf("তিনটাই")
+            )
+            curatedCandidates.forEach { (raw, candidates) ->
+                loadedIndex.setBanglishCandidates(raw, candidates)
             }
             index = loadedIndex
             true
