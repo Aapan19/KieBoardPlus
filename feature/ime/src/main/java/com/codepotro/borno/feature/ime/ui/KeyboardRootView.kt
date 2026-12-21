@@ -245,6 +245,9 @@ fun KeyboardRootView(
     onTranslatorSourceLanguage: (String) -> Unit = {},
     onOpenTranslatorSettings: () -> Unit = {},
     translatorResetTick: Int = 0,
+    clipboardEditText: () -> String = { "" },
+    clipboardEditCursor: () -> Int = { 0 },
+    onClipboardEditCursorMove: (Int) -> Unit = {},
     clipboardEditActive: Boolean = false,
     onStartClipboardEdit: (ClipboardEntry) -> Unit = {},
     onSaveClipboardEdit: () -> Unit = {},
@@ -1430,9 +1433,9 @@ fun KeyboardRootView(
 
             if (clipboardEditActive) {
                 com.codepotro.borno.feature.ime.ui.clipboard.ClipboardEditBar(
-                    text = translatorInputText,
-                    cursor = translatorInputCursor,
-                    onCursorMove = onTranslatorCursorMove,
+                    text = clipboardEditText,
+                    cursor = clipboardEditCursor,
+                    onCursorMove = onClipboardEditCursorMove,
                     onSave = onSaveClipboardEdit,
                     onCancel = onCancelClipboardEdit,
                     modifier = Modifier.padding(start = topBarStartInset, end = topBarEndInset)
