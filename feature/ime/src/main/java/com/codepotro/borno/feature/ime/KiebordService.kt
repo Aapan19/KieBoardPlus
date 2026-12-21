@@ -4152,13 +4152,18 @@ class KiebordService : InputMethodService() {
             if (translitMgr.isComposing) {
                 val raw = translitMgr.currentRawInput
                 val translit = translitMgr.currentTransliteration
-                val primaryWord = if (translit.isNotEmpty() && !containsLatinText(translit)) {
-                    translit
-                } else ""
+                val isBornoLayout = activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+                // Prefer curated whole-word Borno+ pronunciation mappings over the
+                // engine's single live transliteration when a key has an explicit
+                // candidate order (e.g. release, ekoi, tintai, ri).
+                val primaryWord = if (isBornoLayout) {
+                    BornoLexicon.primary(raw)?.takeIf { !containsLatinText(it) }
+                        ?: translit.takeIf { it.isNotEmpty() && !containsLatinText(it) }.orEmpty()
+                } else {
+                    translit.takeIf { it.isNotEmpty() && !containsLatinText(it) }.orEmpty()
+                }
 
                 val list = mutableListOf<SuggestionCandidate>()
-
-                val isBornoLayout = activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
                 val rememberedChoice = if (
                     isBornoLayout && preferencesState.bornoRememberSuggestionChoice
                 ) bornoSuggestionChoiceRepo.getChoice(raw) else null
