@@ -303,8 +303,8 @@ object PredefinedLayouts {
 
     val BengaliBornoSymbols: KeyboardLayoutDef = KeyboardLayoutDef(
         id = "bn_borno_symbols",
-        name = "বর্ণ ফোনেটিক Symbols",
-        displayName = "বর্ণ ফোনেটিক",
+        name = "Borno+ Symbols",
+        displayName = "Borno+",
         language = "sym",
         rows = listOf(
             KeyRow(
@@ -366,8 +366,8 @@ object PredefinedLayouts {
 
     val BengaliBorno = KeyboardLayoutDef(
         id = "bn_borno",
-        name = "বর্ণ ফোনেটিক",
-        displayName = "বর্ণ ফোনেটিক",
+        name = "Borno+",
+        displayName = "Borno+",
         description = "(ami → আমি) with Enhanced Suggestions.",
         language = "bn",
         flag = LayoutFlags.NO_AUTO_CAPITALIZATION,
@@ -427,6 +427,17 @@ object PredefinedLayouts {
                 )
             )
         )
+    )
+
+    /**
+     * The original "বর্ণ ফোনেটিক" layout of the upstream project. Same keys as Borno+, but it types with the
+     * original engine (no Borno+ mappings, dictionary or suggestion extras).
+     */
+    val BengaliBornoPhonetic: KeyboardLayoutDef = BengaliBorno.copy(
+        id = "bn_borno_phonetic",
+        name = "বর্ণ ফোনেটিক",
+        displayName = "বর্ণ ফোনেটিক",
+        description = "Original Borno Phonetic layout (ami → আমি)."
     )
 
     val BengaliAvro = KeyboardLayoutDef(
@@ -1161,13 +1172,14 @@ object PredefinedLayouts {
     }
 
     val allPredefined: List<KeyboardLayoutDef> by lazy {
-        listOf(EnglishQwerty, BengaliBorno, BengaliAvro, BengaliBornoEasy, BengaliNational, BengaliProbhat)
+        listOf(EnglishQwerty, BengaliBorno, BengaliBornoPhonetic, BengaliAvro, BengaliBornoEasy, BengaliNational, BengaliProbhat)
     }
 
     fun fromId(id: String): KeyboardLayoutDef {
         return when (id) {
             "bn_easy", "borno_easy" -> BengaliBornoEasy
             "bn_borno" -> BengaliBorno
+            "bn_borno_phonetic" -> BengaliBornoPhonetic
             "bn_avro" -> BengaliAvro
             "bn_probhat" -> BengaliProbhat
             "bn_national" -> BengaliNational
@@ -1188,7 +1200,8 @@ object PredefinedLayouts {
         customLayoutResolver?.invoke(id)?.let { return it }
         return when (id) {
             "bn_easy", "borno_easy" -> "বর্ণ ইজি"
-            "bn_borno" -> "বর্ণ ফোনেটিক"
+            "bn_borno" -> "Borno+"
+            "bn_borno_phonetic" -> "বর্ণ ফোনেটিক"
             "bn_avro" -> "অভ্র"
             "bn_probhat" -> "প্রভাত"
             "bn_national" -> "জাতীয় (BSTI)"

@@ -1,0 +1,1438 @@
+# KieBoard+ Borno+ geographic dictionary
+# Bangladesh coverage: 8 divisions, 64 districts, 502 upazila records and 74 city thana records.
+# Bangladesh names and aliases: HedaetShahriar/bangladesh-locations-dataset (MIT), data/bd_locations.json.
+# Country Bengali names: umpirsky/country-list (MIT), data/bn/country.json; country records cross-checked with mledoze/countries.
+# International cities: curated list of widely known cities; spellings use common Bangladeshi Bengali usage.
+# All keys are lowercase ASCII with spaces/punctuation removed. Loaded before the general Borno+ dictionary.
+abhaynagar	অভয়নগর
+abudhabi	আবুধাবি
+accra	আক্রা
+adabor	আদাবর
+adaborthana	আদাবর
+adamdighi	আদমদিঘি
+addisababa	আদ্দিস আবাবা
+aditmari	আদিতমারী
+afghanistan	আফগানিস্তান
+agailjhara	আগৈলঝাড়া
+agra	আগ্রা
+ahmedabad	আহমেদাবাদ
+ajmiriganj	আজমিরীগঞ্জ
+akbarshah	আকবর শাহ
+akbarshahthana	আকবর শাহ
+akhaura	আখাউড়া
+akkelpur	আক্কেলপুর
+alamdanga	আলমডাঙ্গা
+albania	আলবেনিয়া
+alexandria	আলেকজান্দ্রিয়া
+alfadanga	আলফাডাঙ্গা
+algeria	আলজেরিয়া
+alikadam	আলীকদম
+america	মার্কিন যুক্তরাষ্ট্র
+amman	আম্মান
+amritsar	অমৃতসর
+amsterdam	আমস্টারডাম
+amtali	আমতলী
+andorra	আন্ডোরা
+angola	অ্যাঙ্গোলা
+ankara	আঙ্কারা
+anowara	আনোয়ারা
+antiguaandbarbuda	অ্যান্টিগুয়া ও বারবুডা
+anwara	আনোয়ারা
+arabrepublicofegypt	মিশর
+araihazar	আড়াইহাজার
+argentina	আর্জেন্টিনা
+argentinerepublic	আর্জেন্টিনা
+armenia	আর্মেনিয়া
+ashtagram	অষ্টগ্রাম
+ashuganj	আশুগঞ্জ
+ashulia	আশুলিয়া
+ashuliamodeltown	আশুলিয়া
+ashuliathana	আশুলিয়া
+assasuni	আশাশুনি
+atgharia	আটঘরিয়া
+atghoria	আটঘরিয়া
+athens	এথেন্স
+atpara	আটপাড়া
+atrai	আত্রাই
+atwari	আটোয়ারী
+auckland	অকল্যান্ড
+austagram	অষ্টগ্রাম
+australia	অস্ট্রেলিয়া
+austria	অস্ট্রিয়া
+azerbaijan	আজারবাইজান
+babuganj	বাবুগঞ্জ
+badalgachi	বদলগাছী
+badarganj	বদরগঞ্জ
+badargonj	বদরগঞ্জ
+badda	বাড্ডা
+baddathana	বাড্ডা
+bagaichhari	বাঘাইছড়ি
+bagatipara	বাগাতিপাড়া
+bagerhat	বাগেরহাট
+bagerhatsadar	বাগেরহাট সদর
+bagha	বাঘা
+baghaichari	বাঘাইছড়ি
+baghdad	বাগদাদ
+bagherpara	বাঘারপাড়া
+bagmara	বাগমারা
+bagmarathana	বাগমারা
+bahamas	বাহামা দ্বীপপুঞ্জ
+bahrain	বাহরাইন
+bahubal	বাহুবল
+baidderbazar	বাইদ্দের বাজার
+baidderbazarthana	বাইদ্দের বাজার
+baiyazidbostami	বায়েজিদ বোস্তামী
+bajitpur	বাজিতপুর
+bakalia	বাকলিয়া
+bakaliathana	বাকলিয়া
+bakerganj	বাকেরগঞ্জ
+bakolia	বাকলিয়া
+bakshiganj	বকশীগঞ্জ
+bakshigonj	বকশীগঞ্জ
+baksiganj	বকশীগঞ্জ
+balaganj	বালাগঞ্জ
+balaikandi	বালিয়াকান্দি
+bali	বালি
+baliadangi	বালিয়াডাঙ্গী
+baliadangithana	বালিয়াডাঙ্গী
+baliakandi	বালিয়াকান্দি
+bamna	বামনা
+banaras	বারাণসী
+banaripara	বানারীপাড়া
+bancharampur	বাঞ্ছারামপুর
+bandarban	বান্দরবান
+bandarbansadar	বান্দরবান সদর
+bangalore	বেঙ্গালুরু
+bangkok	ব্যাংকক
+bangladesh	বাংলাদেশ
+bangra	বাঙ্গরা
+bangshal	বংশাল
+bangshalthana	বংশাল
+baniachong	বানিয়াচং
+baniyachong	বানিয়াচং
+banshkhali	বাঁশখালী
+baraigram	বড়াইগ্রাম
+barbados	বার্বাডোস
+barcelona	বার্সেলোনা
+barguna	বরগুনা
+bargunasadar	বরগুনা সদর
+barhatta	বারহাট্টা
+barisal	বরিশাল
+barisalsadar	বরিশাল সদর
+barishal	বরিশাল
+barkal	বরকল
+barlekha	বড়লেখা
+barura	বরুড়া
+basail	বাসাইল
+batiaghata	বটিয়াঘাটা
+bauphal	বাউফল
+bayezid	বায়েজিদ বোস্তামী
+bayezidbostami	বায়েজিদ বোস্তামী
+bayezidbostamithana	বায়েজিদ বোস্তামী
+beanibazar	বিয়ানীবাজার
+begumganj	বেগমগঞ্জ
+beijing	বেইজিং
+beirut	বৈরুত
+belabo	বেলাবো
+belaichari	বিলাইছড়ি
+belaichhari	বিলাইছড়ি
+belarus	বেলারুশ
+belgium	বেলজিয়াম
+belize	বেলিজ
+belkuchi	বেলকুচি
+bengaluru	বেঙ্গালুরু
+benin	বেনিন
+bera	বেড়া
+berlin	বার্লিন
+betagi	বেতাগী
+bhairab	ভৈরব
+bhaluka	ভালুকা
+bhandaria	ভান্ডারিয়া
+bhanga	ভাঙ্গা
+bhangura	ভাঙ্গুড়া
+bhedarganj	ভেদরগঞ্জ
+bheramara	ভেড়ামারা
+bhola	ভোলা
+bholahat	ভোলাহাট
+bholasadar	ভোলা সদর
+bhuapur	ভুয়াপুর
+bhubaneswar	ভুবনেশ্বর
+bhully	ভূল্লী
+bhurungamari	ভুরুঙ্গামারী
+bhutan	ভুটান
+bijoynagar	বিজয়নগর
+bimanbandar	বিমানবন্দর
+bimanbandarthana	বিমানবন্দর
+biral	বিরল
+birampur	বিরামপুর
+birganj	বীরগঞ্জ
+birmingham	বার্মিংহাম
+birol	বিরল
+bishwambarpur	বিশ্বম্ভরপুর
+bishwamvarpur	বিশ্বম্ভরপুর
+bishwanath	বিশ্বনাথ
+boalia	বোয়ালিয়া
+boaliathana	বোয়ালিয়া
+boalkhali	বোয়ালখালী
+boalmari	বোয়ালমারী
+bochaganj	বোচাগঞ্জ
+boda	বোদা
+bogora	বগুড়া
+bogota	বোগোতা
+bogra	বগুড়া
+bograsadar	বগুড়া সদর
+bogura	বগুড়া
+bokshiganj	বকশীগঞ্জ
+bokshigonj	বকশীগঞ্জ
+bolivarianrepublicofvenezuela	ভেনেজুয়েলা
+bolivia	বলিভিয়া
+bombay	মুম্বাই
+borhansddin	বোরহান উদ্দিন
+borhanuddin	বোরহান উদ্দিন
+bosniaandherzegovina	বসনিয়া ও হার্জেগোভিনা
+boston	বস্টন
+botiaghata	বটিয়াঘাটা
+botswana	বতসোয়ানা
+brahmanbaria	ব্রাহ্মণবাড়িয়া
+brahmanbariasadar	ব্রাহ্মণবাড়িয়া সদর
+brahmanpara	ব্রাহ্মণপাড়া
+brazil	ব্রাজিল
+britain	যুক্তরাজ্য
+brunei	ব্রুনেই
+bruneidarussalam	ব্রুনেই
+brussels	ব্রাসেলস
+budapest	বুদাপেস্ট
+buenosaires	বুয়েনস আয়ার্স
+bulgaria	বুলগেরিয়া
+burhanuddin	বোরহান উদ্দিন
+burichang	বুড়িচং
+burkinafaso	বুরকিনা ফাসো
+burma	মিয়ানমার
+burundi	বুরুন্ডি
+busan	বুসান
+cairo	কায়রো
+calcutta	কলকাতা
+cambodia	কম্বোডিয়া
+cameroon	ক্যামেরুন
+canada	কানাডা
+canberra	ক্যানবেরা
+cancun	কানকুন
+cantonment	ঢাকা সেনানিবাস
+cantonmentthana	ঢাকা সেনানিবাস
+capetown	কেপটাউন
+capeverde	কেপভার্দে
+caracas	কারাকাস
+casablanca	কাসাব্লাঙ্কা
+cebu	সেবু
+centralafricanrepublic	মধ্য আফ্রিকার প্রজাতন্ত্র
+cepz	ইপিজেড
+ceylon	শ্রীলঙ্কা
+chad	চাদ
+chakaria	চকরিয়া
+chakbazar	চকবাজার
+chakbazarthana	চকবাজার
+chandanaish	চন্দনাইশ
+chandgaon	চান্দগাঁও
+chandgaonthana	চান্দগাঁও
+chandhina	চান্দিনা
+chandigarh	চণ্ডীগড়
+chandina	চান্দিনা
+chandpur	চাঁদপুর
+chandpursadar	চাঁদপুর সদর
+chandraganj	চন্দ্রগন্জ
+chapainawabganj	চাঁপাইনবাবগঞ্জ
+chapainawabganjsadar	চাঁপাইনবাবগঞ্জ সদর
+chapainawabgonj	চাঁপাইনবাবগঞ্জ
+chapainawabgonjsadar	চাঁপাইনবাবগঞ্জ সদর
+charbhadrasan	চরভদ্রাসন
+charfashion	চরফ্যাশন
+charfasson	চরফ্যাশন
+charfesson	চরফ্যাশন
+charghat	চারঘাট
+charrajibpur	চর রাজিবপুর
+charvodrasan	চরভদ্রাসন
+charvodrason	চরভদ্রাসন
+chatkhil	চাটখিল
+chatmohar	চাটমোহর
+chattagram	চট্টগ্রাম
+chattogram	চট্টগ্রাম
+chattogramepz	ইপিজেড
+chattogramport	চট্টগ্রাম বন্দর
+chauddagram	চৌদ্দগ্রাম
+chaugachha	চৌগাছা
+chauhali	চৌহালি
+chaulhali	চৌহালি
+chengdu	চেংদু
+chennai	চেন্নাই
+chhagalnaiya	ছাগলনাইয়া
+chhatak	ছাতক
+chicago	শিকাগো
+chile	চিলি
+chilmari	চিলমারী
+china	চীন
+chirirbandar	চিরিরবন্দর
+chitalmari	চিতলমারী
+chittagong	চট্টগ্রাম
+chittagongport	চট্টগ্রাম বন্দর
+chittagongportthana	চট্টগ্রাম বন্দর
+chittagram	চট্টগ্রাম
+chougachha	চৌগাছা
+chuadanga	চুয়াডাঙ্গা
+chuadangasadar	চুয়াডাঙ্গা সদর
+chunarughat	চুনারুঘাট
+colombia	কলম্বিয়া
+colombo	কলম্বো
+comilla	কুমিল্লা
+comillasadar	কুমিল্লা সদর
+comillasadaradarsha	কুমিল্লা সদর
+comillasadardakshin	সদর দক্ষিণ
+comillasadarsouth	সদর দক্ষিণ
+commonwealthofaustralia	অস্ট্রেলিয়া
+commonwealthofdominica	ডোমিনিকা
+commonwealthofthebahamas	বাহামা দ্বীপপুঞ্জ
+comoros	কমোরোস
+companiganj	কোম্পানীগঞ্জ
+congo	কঙ্গো - ব্রাজাভিল
+cooperativerepublicofguyana	গিয়ানা
+copenhagen	কোপেনহেগেন
+costarica	কোস্টারিকা
+cotedivoire	কোত দিভোয়ার
+coxbazar	কক্সবাজার
+coxbazars	কক্সবাজার সদর
+coxsbazaar	কক্সবাজার
+coxsbazar	কক্সবাজার
+coxsbazarsadar	কক্সবাজার সদর
+croatia	ক্রোয়েশিয়া
+cuba	কিউবা
+cumilla	কুমিল্লা
+cumillaadarshasadar	কুমিল্লা সদর
+cumillasadardakshin	সদর দক্ষিণ
+cyprus	সাইপ্রাস
+czechia	চেকিয়া
+dacope	দাকোপ
+daganbhuiyan	দাগনভূঞা
+dakop	দাকোপ
+dakshinkhan	দক্ষিণখান
+dakshinkhanthana	দক্ষিণখান
+dakshinsurma	দক্ষিণ সুরমা
+dallas	ডালাস
+damudya	ডামুড্যা
+damurhuda	দামুড়হুদা
+damurhula	দামুড়হুদা
+danang	দা নাং
+darussalam	দারুস সালাম
+darussalamthana	দারুস সালাম
+dasar	ডাসার
+dashina	দশমিনা
+dashmina	দশমিনা
+dasmina	দশমিনা
+daudkandi	দাউদকান্দি
+daulatkhan	দৌলতখান
+daulatpur	দৌলতপুর
+daulatpurthana	দৌলতপুর
+debhata	দেবহাটা
+debidwar	দেবিদ্বার
+debiganj	দেবীগঞ্জ
+delduar	দেলদুয়ার
+delhi	দিল্লি
+democraticpeoplesrepublicofkorea	উত্তর কোরিয়া
+democraticrepublicofsaotomeandprincipe	সাওটোমা ও প্রিন্সিপি
+democraticrepublicofthecongo	কঙ্গো-কিনশাসা
+democraticrepublicoftimorleste	তিমুর-লেস্তে
+democraticsocialistrepublicofsrilanka	শ্রীলঙ্কা
+demra	ডেমরা
+demrathana	ডেমরা
+denmark	ডেনমার্ক
+derai	দিরাই
+dewanganj	দেওয়ানগঞ্জ
+dewangonj	দেওয়ানগঞ্জ
+dhaka	ঢাকা
+dhakacantonment	ঢাকা সেনানিবাস
+dhamoirhat	ধামইরহাট
+dhamrai	ধামরাই
+dhanbari	ধনবাড়ী
+dhanmondi	ধানমন্ডি
+dhanmondithana	ধানমন্ডি
+dharamapasha	ধর্মপাশা
+dharampasha	ধর্মপাশা
+dharmapasha	ধর্মপাশা
+dhobaura	ধোবাউড়া
+dhunot	ধুনট
+dhupchanchia	দুপচাচিঁয়া
+dighalia	দিঘলিয়া
+dighinala	দিঘীনালা
+digholia	দিঘলিয়া
+dimla	ডিমলা
+dinajpur	দিনাজপুর
+dinajpursadar	দিনাজপুর সদর
+djibouti	জিবুতি
+doha	দোহা
+dohar	দোহার
+domar	ডোমার
+dominica	ডোমিনিকা
+dominicanrepublic	ডোমিনিকান প্রজাতন্ত্র
+doublemooring	ডবলমুরিং
+doublemooringthana	ডবলমুরিং
+doulatkhan	দৌলতখান
+doulatpur	দৌলতপুর
+dowarabazar	দোয়ারাবাজার
+dprk	উত্তর কোরিয়া
+drcongo	কঙ্গো-কিনশাসা
+dubai	দুবাই
+dumki	দুমকি
+dumuria	ডুমুরিয়া
+dupchanchia	দুপচাচিঁয়া
+durgapur	দুর্গাপুর
+ecuador	ইকুয়েডর
+edinburgh	এডিনবরা
+egypt	মিশর
+eidgaon	ঈদগাঁও
+elsalvador	এল সালভেদর
+england	যুক্তরাজ্য
+epz	ইপিজেড
+epzthana	ইপিজেড
+equatorialguinea	নিরক্ষীয় গিনি
+eritrea	ইরিত্রিয়া
+estonia	এস্তোনিয়া
+eswatini	ইসওয়াতিনি
+ethiopia	ইথিওপিয়া
+fakirhat	ফকিরহাট
+faridganj	ফরিদগঞ্জ
+faridgonj	ফরিদগঞ্জ
+faridpur	ফরিদপুর
+faridpursadar	ফরিদপুর সদর
+faridpuru	ফরিদপুর
+fatickchari	ফটিকছড়ি
+fatikchhari	ফটিকছড়ি
+fatulla	ফতুল্লা
+fatullah	ফতুল্লা
+fatullahthana	ফতুল্লা
+federaldemocraticrepublicofethiopia	ইথিওপিয়া
+federaldemocraticrepublicofnepal	নেপাল
+federalrepublicofgermany	জার্মানি
+federalrepublicofnigeria	নাইজেরিয়া
+federalrepublicofsomalia	সোমালিয়া
+federatedstatesofmicronesia	মাইক্রোনেশিয়া
+federationofsaintchristopherandnevis	সেন্ট কিটস ও নেভিস
+federativerepublicofbrazil	ব্রাজিল
+fenchuganj	ফেঞ্চুগঞ্জ
+feni	ফেনী
+fenisadar	ফেনী সদর
+fiji	ফিজি
+finland	ফিনল্যান্ড
+florence	ফ্লোরেন্স
+formosa	তাইওয়ান
+france	ফ্রান্স
+frankfurt	ফ্রাঙ্কফুর্ট
+frenchrepublic	ফ্রান্স
+fulbari	ফুলবাড়ী
+fulbaria	ফুলবাড়ীয়া
+fulgazi	ফুলগাজী
+fultola	ফুলতলা
+gabon	গ্যাবন
+gaboneserepublic	গ্যাবন
+gabtali	গাবতলী
+gafargaon	গফরগাঁও
+gaibandha	গাইবান্ধা
+gaibandhasadar	গাইবান্ধা সদর
+gajaria	গজারিয়া
+galachipa	গলাচিপা
+gambia	গাম্বিয়া
+gangachara	গংগাচড়া
+gangni	গাংনী
+gauripur	গৌরীপুর
+gaurnadi	গৌরনদী
+gazaria	গজারিয়া
+gazipur	গাজীপুর
+gazipursadar	গাজীপুর সদর
+gendaria	গেন্ডারিয়া
+gendariathana	গেন্ডারিয়া
+geneva	জেনেভা
+georgia	জর্জিয়া
+germany	জার্মানি
+ghana	ঘানা
+ghatail	ঘাটাইল
+ghior	ঘিওর
+ghoraghat	ঘোড়াঘাট
+gior	ঘিওর
+glasgow	গ্লাসগো
+goa	গোয়া
+goalanda	গোয়ালন্দ
+goalandaghat	গোয়ালন্দ
+gobindaganj	গোবিন্দগঞ্জ
+godagari	গোদাগাড়ী
+golapganj	গোলাপগঞ্জ
+gomostapur	গোমস্তাপুর
+gopalganj	গোপালগঞ্জ
+gopalganjsadar	গোপালগঞ্জ সদর
+gopalpur	গোপালপুর
+gosairhat	গোসাইরহাট
+gouripur	গৌরীপুর
+gournadi	গৌরনদী
+gowainghat	গোয়াইনঘাট
+grandduchyofluxembourg	লাক্সেমবার্গ
+greatbritain	যুক্তরাজ্য
+greatersylhet	সিলেট
+greece	গ্রিস
+grenada	গ্রেনাডা
+guangzhou	গুয়াংজু
+guatemala	গুয়াতেমালা
+guimara	গুইমারা
+guinea	গিনি
+guineabissau	গিনি-বিসাউ
+gulshan	গুলশান
+gulshanmodeltown	গুলশান
+gulshanthana	গুলশান
+gurudaspur	গুরুদাসপুর
+guwahati	গুয়াহাটি
+guyana	গিয়ানা
+habiganj	হবিগঞ্জ
+habiganjsadar	হবিগঞ্জ সদর
+haimchar	হাইমচর
+haiti	হাইতি
+hajiganj	হাজীগঞ্জ
+hakimpur	হাকিমপুর
+halishahar	হালিশহর
+halishaharthana	হালিশহর
+halishahor	হালিশহর
+halluaghathaluaghat	হালুয়াঘাট
+haluaghat	হালুয়াঘাট
+hamburg	হামবুর্গ
+hanoi	হ্যানয়
+harinakunda	হরিণাকুন্ডু
+harinakundu	হরিণাকুন্ডু
+haripur	হরিপুর
+harirampur	হরিরামপুর
+hashemitekingdomofjordan	জর্ডন
+hathazari	হাটহাজারী
+hatia	হাতিয়া
+hatibandha	হাতীবান্ধা
+hatiya	হাতিয়া
+havana	হাভানা
+hazaribag	হাজারীবাগ
+hazaribagh	হাজারীবাগ
+hazaribaghthana	হাজারীবাগ
+haziganj	হাজীগঞ্জ
+hellenicrepublic	গ্রীস
+helsinki	হেলসিঙ্কি
+hiroshima	হিরোশিমা
+hizla	হিজলা
+hochiminhcity	হো চি মিন সিটি
+holland	নেদারল্যান্ডস
+holysee	ভ্যাটিকান সিটি
+homna	হোমনা
+honduras	হন্ডুরাস
+hongkong	হংকং
+hossainpur	হোসেনপুর
+houston	হিউস্টন
+hungary	হাঙ্গেরি
+hyderabad	হায়দরাবাদ
+iceland	আইসল্যান্ড
+independentandsovereignrepublicofkiribati	কিরিবাতি
+independentstateofpapuanewguinea	পাপুয়া নিউ গিনি
+independentstateofsamoa	সামোয়া
+india	ভারত
+indonesia	ইন্দোনেশিয়া
+indore	ইন্দোর
+indurkani	ইন্দুরকানী
+iran	ইরান
+iraq	ইরাক
+ireland	আয়ারল্যান্ড
+ishurdi	ঈশ্বরদী
+ishwardi	ঈশ্বরদী
+ishwarganj	ঈশ্বরগঞ্জ
+islamabad	ইসলামাবাদ
+islamicrepublicofafghanistan	আফগানিস্তান
+islamicrepublicofiran	ইরান
+islamicrepublicofmauritania	মরিতানিয়া
+islamicrepublicofpakistan	পাকিস্তান
+islampur	ইসলামপুর
+israel	ইসরায়েল
+istanbul	ইস্তাম্বুল
+iswarganj	ঈশ্বরগঞ্জ
+italianrepublic	ইতালি
+italy	ইতালি
+itna	ইটনা
+ivorycoast	কোত দিভোয়ার
+jagannathpur	জগন্নাথপুর
+jaintiapur	জৈন্তাপুর
+jaipur	জয়পুর
+jakarta	জাকার্তা
+jalalabad	জালালাবাদ
+jalalabadthana	জালালাবাদ
+jaldhaka	জলঢাকা
+jamaica	জামাইকা
+jamalganj	জামালগঞ্জ
+jamalpursadar	জামালপুর সদর
+japan	জাপান
+jashore	যশোর
+jatrabari	যাত্রাবাড়ী
+jatrabarithana	যাত্রাবাড়ী
+jeddah	জেদ্দা
+jerusalem	জেরুজালেম
+jessore	যশোর
+jessoresadar	যশোর সদর
+jhalakathi	ঝালকাঠি
+jhalakathisadar	ঝালকাঠি সদর
+jhalakati	ঝালকাঠি
+jhalokati	ঝালকাঠি
+jhenaidah	ঝিনাইদহ
+jhenaidahsadar	ঝিনাইদহ সদর
+jhenaigati	ঝিনাইগাতী
+jhikargacha	ঝিকরগাছা
+jhikargachha	ঝিকরগাছা
+jibannagar	জীবননগর
+johannesburg	জোহানেসবার্গ
+jorarganj	জোরারগঞ্জ
+jorargonj	জোরারগঞ্জ
+jorargonjthana	জোরারগঞ্জ
+jordan	জর্ডন
+joypurhat	জয়পুরহাট
+joypurhatsadar	জয়পুরহাট সদর
+juraichari	জুরাছড়ি
+juraichhari	জুরাছড়ি
+juri	জুড়ী
+kabirhat	কবিরহাট
+kadamtali	কদমতলী
+kadamtalithana	কদমতলী
+kafrul	কাফরুল
+kafrulthana	কাফরুল
+kahaloo	কাহালু
+kaharol	কাহারোল
+kaharole	কাহারোল
+kalabagan	কলাবাগান
+kalabaganthana	কলাবাগান
+kalai	কালাই
+kalapara	কলাপাড়া
+kalaroa	কলারোয়া
+kalia	কালিয়া
+kaliakair	কালিয়াকৈর
+kalihati	কালিহাতী
+kalkini	কালকিনি
+kalmakanda	কলমাকান্দা
+kalukhali	কালুখালী
+kamalganj	কমলগঞ্জ
+kamalnagar	কমলনগর
+kamarkhand	কামারখন্দ
+kamarkhanda	কামারখন্দ
+kamolganj	কমলগঞ্জ
+kamrangirchar	কামরাঙ্গীরচর
+kamrangircharthana	কামরাঙ্গীরচর
+kanaighat	কানাইঘাট
+kandy	ক্যান্ডি
+kapasia	কাপাসিয়া
+kaptai	কাপ্তাই
+karachi	করাচি
+karimganj	করিমগঞ্জ
+karimgonj	করিমগঞ্জ
+karnafuli	কর্ণফুলী
+karnaphuli	কর্ণফুলী
+kasba	কসবা
+kashiani	কাশিয়ানী
+kathalia	কাঠালিয়া
+kathmandu	কাঠমান্ডু
+katiadi	কটিয়াদী
+kaunia	কাউনিয়া
+kawkhali	কাউখালী
+kayra	কয়রা
+kazakhstan	কাজাখস্তান
+kazipur	কাজীপুর
+kendua	কেন্দুয়া
+kenya	কেনিয়া
+keraniganj	কেরাণীগঞ্জ
+keshabpur	কেশবপুর
+khagrachhari	খাগড়াছড়ি
+khagrachharisadar	খাগড়াছড়ি সদর
+khaliajuri	খালিয়াজুরী
+khalishpur	খালিশপুর
+khalishpurthana	খালিশপুর
+khanjahanali	খানজাহান আলী
+khanjahanalithana	খানজাহান আলী
+khansama	খানসামা
+khetlal	ক্ষেতলাল
+khilgaon	খিলগাঁও
+khilgaonthana	খিলগাঁও
+khilkhet	খিলক্ষেত
+khilkhetthana	খিলক্ষেত
+khoksa	খোকসা
+khulna	খুলনা
+khulnagpo	খুলনা সদর
+khulnakotwali	খুলনা সদর
+khulnaoldtown	খালিশপুর
+khulnasadar	খুলনা সদর
+khulnasadarthana	খুলনা সদর
+khulshi	খুলশী
+khulshithana	খুলশী
+kiev	কিয়েভ
+kingdomofbahrain	বাহরাইন
+kingdomofbelgium	বেলজিয়াম
+kingdomofbhutan	ভুটান
+kingdomofcambodia	কম্বোডিয়া
+kingdomofdenmark	ডেনমার্ক
+kingdomofeswatini	ইসওয়াতিনি
+kingdomoflesotho	লেসোথো
+kingdomofmorocco	মোরক্কো
+kingdomofnorway	নরওয়ে
+kingdomofsaudiarabia	সৌদি আরব
+kingdomofspain	স্পেন
+kingdomofsweden	সুইডেন
+kingdomofthailand	থাইল্যান্ড
+kingdomofthenetherlands	নেদারল্যান্ডস
+kingdomoftonga	টোঙ্গা
+kiribati	কিরিবাতি
+kishoreganjsadar	কিশোরগঞ্জ সদর
+kishoregonj	কিশোরগঞ্জ
+kishorgonj	কিশোরগঞ্জ
+kolkata	কলকাতা
+korea	দক্ষিণ কোরিয়া
+kotalipara	কোটালীপাড়া
+kotchandpur	কোটচাঁদপুর
+kotwali	কোতোয়ালী
+kotwalithana	কোতোয়ালী
+koyra	কয়রা
+kualalumpur	কুয়ালালামপুর
+kulaura	কুলাউড়া
+kuliarchar	কুলিয়ারচর
+kumarkhali	কুমারখালী
+kumilla	কুমিল্লা
+kurigram	কুড়িগ্রাম
+kurigramsadar	কুড়িগ্রাম সদর
+kurigran	কুড়িগ্রাম
+kurmitola	বিমানবন্দর
+kushtia	কুষ্টিয়া
+kushtiasadar	কুষ্টিয়া সদর
+kustia	কুষ্টিয়া
+kutubdia	কুতুবদিয়া
+kuwait	কুয়েত
+kuwaitcity	কুয়েত সিটি
+kyiv	কিয়েভ
+kyoto	কিয়োটো
+kyrgyzrepublic	কিরগিজিস্তান
+kyrgyzstan	কিরগিজিস্তান
+lagos	লাগোস
+lahore	লাহোর
+lakhai	লাখাই
+laksam	লাকসাম
+lakshmichhari	লক্ষীছড়ি
+lakshmipur	লক্ষ্মীপুর
+lakshmipursadar	লক্ষ্মীপুর সদর
+lalbagh	লালবাগ
+lalbaghthana	লালবাগ
+lalmai	লালমাই
+lalmohan	লালমোহন
+lalmonirhat	লালমনিরহাট
+lalmonirhatsadar	লালমনিরহাট সদর
+lalpur	লালপুর
+lama	লামা
+langadu	লংগদু
+laopdr	লাওস
+laopeoplesdemocraticrepublic	লাওস
+laos	লাওস
+lasvegas	লাস ভেগাস
+latvia	লাত্ভিয়া
+laxmichhari	লক্ষীছড়ি
+laxmipur	লক্ষ্মীপুর
+lebaneserepublic	লেবানন
+lebanon	লেবানন
+lesotho	লেসোথো
+liberia	লাইবেরিয়া
+libya	লিবিয়া
+liechtenstein	লিচেনস্টেইন
+lima	লিমা
+lisbon	লিসবন
+lithuania	লিথুয়ানিয়া
+lohajang	লৌহজং
+london	লন্ডন
+losangeles	লস অ্যাঞ্জেলেস
+louhajanj	লৌহজং
+louhajong	লৌহজং
+lucknow	লখনউ
+luxembourg	লাক্সেমবার্গ
+lyon	লিয়ঁ
+macau	ম্যাকাও
+madagascar	মাদাগাস্কার
+madan	মদন
+madarganj	মাদারগঞ্জ
+madaripur	মাদারীপুর
+madaripursadar	মাদারীপুর সদর
+madhabpur	মাধবপুর
+madhukhali	মধুখালী
+madhupur	মধুপুর
+madhyanagar	মধ্যনগর
+madinah	মদিনা
+madras	চেন্নাই
+madrid	মাদ্রিদ
+magura	মাগুরা
+magurasadar	মাগুরা সদর
+mahadevpur	মহাদেবপুর
+mahalchhari	মহালছড়ি
+maheshkali	মহেশখালী
+maheshkhali	মহেশখালী
+maheshpur	মহেশপুর
+makkah	মক্কা
+malawi	মালাউই
+malaysia	মালয়েশিয়া
+maldives	মালদ্বীপ
+male	মালে
+mali	মালি
+malta	মাল্টা
+manama	মানামা
+manchester	ম্যানচেস্টার
+manda	মান্দা
+mandalay	মান্দালয়
+manikchari	মানিকছড়ি
+manikganj	মানিকগঞ্জ
+manikganjsadar	মানিকগঞ্জ সদর
+manila	ম্যানিলা
+manirampur	মণিরামপুর
+manpura	মনপুরা
+marrakech	মারাকেশ
+marseille	মার্সেই
+marshallislands	মার্শাল দ্বীপপুঞ্জ
+matamuhuri	মাতামুহুরী
+mathbaria	মঠবাড়ীয়া
+matihar	মতিহার
+matiharthana	মতিহার
+matiranga	মাটিরাঙ্গা
+matlabdakshin	মতলব দক্ষিণ
+matlabnorth	মতলব উত্তর
+matlabsouth	মতলব দক্ষিণ
+matlabuttar	মতলব উত্তর
+maulvibazar	মৌলভীবাজার
+mauritania	মরিতানিয়া
+mauritius	মরিশাস
+mecca	মক্কা
+medina	মদিনা
+meghna	মেঘনা
+mehendiganj	মেহেন্দিগঞ্জ
+meherpur	মেহেরপুর
+meherpursadar	মেহেরপুর সদর
+melandah	মেলান্দহ
+melbourne	মেলবোর্ন
+mexico	মেক্সিকো
+mexicocity	মেক্সিকো সিটি
+miami	মায়ামি
+micronesia	মাইক্রোনেশিয়া
+milan	মিলান
+mirpur	মিরপুর
+mirpurthana	মিরপুর
+mirsharai	মীরসরাই
+mirzaganj	মির্জাগঞ্জ
+mirzapur	মির্জাপুর
+mithamain	মিঠামইন
+mithamoin	মিঠামইন
+mithapukur	মিঠাপুকুর
+mohadevpur	মহাদেবপুর
+mohalchari	মহালছড়ি
+mohammadpurthana	মোহাম্মদপুর
+mohanganj	মোহনগঞ্জ
+mohanpur	মোহনপুর
+moheshkhali	মহেশখালী
+moheshpur	মহেশপুর
+mohongonj	মোহনগঞ্জ
+mohonpur	মোহনপুর
+mokamtola	মোকামতলা
+moldova	মলডোভা
+mollahat	মোল্লাহাট
+monaco	মোনাকো
+mongla	মোংলা
+mongolia	মঙ্গোলিয়া
+monohardi	মনোহরদী
+monoharganj	মনোহরগঞ্জ
+monohargonj	মনোহরগঞ্জ
+monpura	মনপুরা
+montenegro	মন্টিনিগ্রো
+montreal	মন্ট্রিয়ল
+morocco	মোরক্কো
+morrelganj	মোড়েলগঞ্জ
+moscow	মস্কো
+mostserenerepublicofsanmarino	সান মারিনো
+motihar	মতিহার
+motijheel	মতিঝিল
+motijheelthana	মতিঝিল
+moulvibazar	মৌলভীবাজার
+moulvibazarsadar	মৌলভীবাজার সদর
+mozambique	মোজাম্বিক
+mujibnagar	মুজিবনগর
+muksudpur	মুকসুদপুর
+muktagacha	মুক্তাগাছা
+muktagachha	মুক্তাগাছা
+muladi	মুলাদী
+mumbai	মুম্বাই
+munich	মিউনিখ
+munshiganj	মুন্সিগঞ্জ
+munshiganjsadar	মুন্সিগঞ্জ সদর
+munshigonj	মুন্সিগঞ্জ
+muradnagar	মুরাদনগর
+muscat	মাস্কাট
+myanmar	মিয়ানমার
+mymensing	ময়মনসিংহ
+mymensinghsadar	ময়মনসিংহ সদর
+nabiganj	নবীগঞ্জ
+nabinagar	নবীনগর
+nachol	নাচোল
+nachole	নাচোল
+nagarkanda	নগরকান্দা
+nagarpur	নাগরপুর
+nageshwari	নাগেশ্বরী
+naikhongchhari	নাইক্ষ্যংছড়ি
+nairobi	নাইরোবি
+nakla	নকলা
+nalchity	নলছিটি
+naldanga	নলডাঙ্গা
+nalitabari	নালিতাবাড়ী
+namibia	নামিবিয়া
+nandail	নান্দাইল
+nangalkot	নাঙ্গলকোট
+naniarchar	নানিয়ারচর
+naniyachar	নানিয়ারচর
+nannerchar	নানিয়ারচর
+naogaon	নওগাঁ
+naogaonsadar	নওগাঁ সদর
+narail	নড়াইল
+narailsadar	নড়াইল সদর
+narayanganj	নারায়ণগঞ্জ
+narayanganjsadar	নারায়নগঞ্জ সদর
+naria	নড়িয়া
+narsingdi	নরসিংদী
+narsingdisadar	নরসিংদী সদর
+narsinghdi	নরসিংদী
+nasirnagar	নাসিরনগর
+nationofbruneiabodeofpeace	ব্রুনেই
+natlitabari	নালিতাবাড়ী
+natore	নাটোর
+natoresadar	নাটোর সদর
+nauru	নাউরু
+nawabganjsadar	নবাবগঞ্জ
+nawabgonjsadar	চাঁপাইনবাবগঞ্জ সদর
+nazirpur	নাজিরপুর
+nepal	নেপাল
+nesarabad	নেছারাবাদ
+netherlands	নেদারল্যান্ডস
+netrakona	নেত্রকোণা
+netrokona	নেত্রকোণা
+netrokonasadar	নেত্রকোণা সদর
+newdelhi	দিল্লি
+newmarket	নিউমার্কেট
+newmarketthana	নিউমার্কেট
+newyork	নিউইয়র্ক
+newyorkcity	নিউইয়র্ক
+newzealand	নিউজিল্যান্ড
+niamatpur	নিয়ামতপুর
+nicaragua	নিকারাগুয়া
+niger	নাইজার
+nigeria	নাইজেরিয়া
+nikli	নিকলী
+nilphamari	নীলফামারী
+nilphamarisadar	নীলফামারী সদর
+noakhali	নোয়াখালী
+noakhalisadar	নোয়াখালী সদর
+nokla	নকলা
+nondigram	নন্দিগ্রাম
+northkorea	উত্তর কোরিয়া
+northmacedonia	উত্তর ম্যাসেডোনিয়া
+norway	নরওয়ে
+nyc	নিউইয়র্ক
+oman	ওমান
+orientalrepublicofuruguay	উরুগুয়ে
+osaka	ওসাকা
+oslo	অসলো
+osmaninagar	ওসমানী নগর
+ottawa	অটোয়া
+paba	পবা
+pabna	পাবনা
+pabnasadar	পাবনা সদর
+pahartali	পাহাড়তলী
+pahartalithana	পাহাড়তলী
+pahartoli	পাহাড়তলী
+paikgachha	পাইকগাছা
+paikgasa	পাইকগাছা
+pakistan	পাকিস্তান
+pakundia	পাকুন্দিয়া
+palash	পলাশ
+palashbari	পলাশবাড়ী
+palau	পালাউ
+palestine	ফিলিস্তিন
+pallabi	পল্লবী
+pallabithana	পল্লবী
+paltan	পল্টন
+paltanthana	পল্টন
+palton	পল্টন
+panama	পানামা
+panamacity	পানামা সিটি
+panchagar	পঞ্চগড়
+panchagarh	পঞ্চগড়
+panchagarhsadar	পঞ্চগড় সদর
+panchari	পানছড়ি
+panchbibi	পাঁচবিবি
+panchhari	পানছড়ি
+panchlaish	পাঁচলাইশ
+panchlaishthana	পাঁচলাইশ
+pangsa	পাংশা
+pangsha	পাংশা
+papuanewguinea	পাপুয়া নিউ গিনি
+paraguay	প্যারাগুয়ে
+parbatipur	পার্বতীপুর
+paris	প্যারিস
+paro	পারো
+parshuram	পরশুরাম
+patarhat	মেহেন্দিগঞ্জ
+patenga	পতেঙ্গা
+patengathana	পতেঙ্গা
+patgram	পাটগ্রাম
+patharghata	পাথরঘাটা
+pathorghata	পাথরঘাটা
+patiya	পটিয়া
+patna	পাটনা
+patnitala	পত্নিতলা
+pattaya	পাতায়া
+patuakhali	পটুয়াখালী
+patuakhalisadar	পটুয়াখালী সদর
+peking	বেইজিং
+pekua	পেকুয়া
+penang	পেনাং
+peoplesdemocraticrepublicofalgeria	আলজেরিয়া
+peoplesrepublicofbangladesh	বাংলাদেশ
+peoplesrepublicofchina	চীন
+perojpur	পিরোজপুর
+persia	ইরান
+perth	পারথ
+peru	পেরু
+peshawar	পেশোয়ার
+philippines	ফিলিপাইন
+phnompenh	নম পেন
+phuket	ফুকেট
+phulbari	ফুলবাড়ী
+phulchari	ফুলছড়ি
+phulchhari	ফুলছড়ি
+phulpur	ফুলপুর
+phultala	ফুলতলা
+pirgacha	পীরগাছা
+pirganj	পীরগঞ্জ
+pirgonj	পীরগঞ্জ
+pirojpur	পিরোজপুর
+pirojpursadar	পিরোজপুর সদর
+plurinationalstateofbolivia	বলিভিয়া
+pokhara	পোখারা
+poland	পোল্যান্ড
+ponchogorhsadar	পঞ্চগড় সদর
+porsha	পোরশা
+porto	পোর্তো
+portugal	পর্তুগাল
+portugueserepublic	পর্তুগাল
+prague	প্রাগ
+principalityofandorra	আন্ডোরা
+principalityofliechtenstein	লিচেনস্টেইন
+principalityofmonaco	মোনাকো
+pune	পুনে
+purbadhala	পূর্বধলা
+puthia	পুঠিয়া
+pyongyang	পিয়ংইয়ং
+qatar	কাতার
+raiganj	রায়গঞ্জ
+raigonj	রায়গঞ্জ
+raipur	রায়পুর
+raipura	রায়পুরা
+rajapur	রাজাপুর
+rajarhat	রাজারহাট
+rajasthali	রাজস্থলী
+rajbari	রাজবাড়ী
+rajbarisadar	রাজবাড়ী সদর
+rajnagar	রাজনগর
+rajoir	রাজৈর
+rajpara	রাজপাড়া
+rajparathana	রাজপাড়া
+rajshahi	রাজশাহী
+ramganj	রামগঞ্জ
+ramgarh	রামগড়
+ramgati	রামগতি
+ramna	রমনা
+ramnathana	রমনা
+rampal	রামপাল
+rampura	রামপুরা
+rampurathana	রামপুরা
+ramu	রামু
+rangabali	রাঙ্গাবালী
+rangamati	রাঙ্গামাটি
+rangamatisadar	রাঙ্গামাটি সদর
+rangoon	ইয়াঙ্গুন
+rangpur	রংপুর
+rangpursadar	রংপুর সদর
+rangunia	রাঙ্গুনিয়া
+raninagar	রাণীনগর
+ranisankail	রাণীশংকৈল
+raomari	রৌমারী
+raozan	রাউজান
+rawalpindi	রাওয়ালপিন্ডি
+republicofalbania	আলবেনিয়া
+republicofangola	অ্যাঙ্গোলা
+republicofarmenia	আর্মেনিয়া
+republicofaustria	অস্ট্রিয়া
+republicofazerbaijan	আজারবাইজান
+republicofbelarus	বেলারুশ
+republicofbenin	বেনিন
+republicofbotswana	বতসোয়ানা
+republicofbulgaria	বুলগেরিয়া
+republicofburundi	বুরুন্ডি
+republicofcaboverde	কেপভার্দে
+republicofcameroon	ক্যামেরুন
+republicofchad	চাদ
+republicofchile	চিলি
+republicofcolombia	কলম্বিয়া
+republicofcostarica	কোস্টারিকা
+republicofcotedivoire	কোত দিভোয়ার
+republicofcroatia	ক্রোয়েশিয়া
+republicofcuba	কিউবা
+republicofcyprus	সাইপ্রাস
+republicofdjibouti	জিবুতি
+republicofecuador	ইকুয়েডর
+republicofelsalvador	এল সালভেদর
+republicofequatorialguinea	নিরক্ষীয় গিনি
+republicofestonia	এস্তোনিয়া
+republicoffiji	ফিজি
+republicoffinland	ফিনল্যান্ড
+republicofghana	ঘানা
+republicofguatemala	গুয়াতেমালা
+republicofguinea	গিনি
+republicofguineabissau	গিনি-বিসাউ
+republicofhaiti	হাইতি
+republicofhonduras	হন্ডুরাস
+republicofindia	ভারত
+republicofindonesia	ইন্দোনেশিয়া
+republicofiraq	ইরাক
+republicofireland	আয়ারল্যান্ড
+republicofkazakhstan	কাজাখস্তান
+republicofkenya	কেনিয়া
+republicofkorea	দক্ষিণ কোরিয়া
+republicoflatvia	লাত্ভিয়া
+republicofliberia	লাইবেরিয়া
+republicoflithuania	লিথুয়ানিয়া
+republicofmadagascar	মাদাগাস্কার
+republicofmalawi	মালাউই
+republicofmali	মালি
+republicofmalta	মাল্টা
+republicofmauritius	মরিশাস
+republicofmoldova	মলডোভা
+republicofmozambique	মোজাম্বিক
+republicofnamibia	নামিবিয়া
+republicofnauru	নাউরু
+republicofnicaragua	নিকারাগুয়া
+republicofniger	নাইজার
+republicofnorthmacedonia	উত্তর ম্যাসেডোনিয়া
+republicofpalau	পালাউ
+republicofpanama	পানামা
+republicofparaguay	প্যারাগুয়ে
+republicofperu	পেরু
+republicofpoland	পোল্যান্ড
+republicofrwanda	রুয়ান্ডা
+republicofsenegal	সেনেগাল
+republicofserbia	সার্বিয়া
+republicofseychelles	সেশেলস
+republicofsierraleone	সিয়েরা লিওন
+republicofsingapore	সিঙ্গাপুর
+republicofslovenia	স্লোভানিয়া
+republicofsouthafrica	দক্ষিণ আফ্রিকা
+republicofsouthsudan	দক্ষিণ সুদান
+republicofsuriname	সুরিনাম
+republicoftajikistan	তাজিকিস্তান
+republicofthecongo	কঙ্গো - ব্রাজাভিল
+republicofthegambia	গাম্বিয়া
+republicofthemaldives	মালদ্বীপ
+republicofthemarshallislands	মার্শাল দ্বীপপুঞ্জ
+republicofthephilippines	ফিলিপাইন
+republicofthesudan	সুদান
+republicoftheunionofmyanmar	মায়ানমার (বার্মা)
+republicoftrinidadandtobago	ত্রিনিনাদ ও টোব্যাগো
+republicofturkiye	তুরস্ক
+republicofuganda	উগান্ডা
+republicofuzbekistan	উজবেকিস্তান
+republicofvanuatu	ভানুয়াটু
+republicofyemen	ইয়েমেন
+republicofzambia	জাম্বিয়া
+republicofzimbabwe	জিম্বাবোয়ে
+reykjavik	রেইকিয়াভিক
+riodejaneiro	রিও ডি জেনেইরো
+riyadh	রিয়াদ
+romania	রোমানিয়া
+rome	রোম
+rotterdam	রটারডাম
+rowangchhari	রোয়াংছড়ি
+rowangghhari	রোয়াংছড়ি
+rowmari	রৌমারী
+ruhia	রুহিয়া
+ruma	রুমা
+rupganj	রূপগঞ্জ
+rupsha	রূপসা
+russia	রাশিয়া
+russianfederation	রাশিয়া
+rwanda	রুয়ান্ডা
+sabujbag	সবুজবাগ
+sabujbagthana	সবুজবাগ
+sadarpur	সদরপুর
+sadarsouth	সদর দক্ষিণ
+sadullapur	সাদুল্লাপুর
+saghata	সাঘাটা
+saidpur	সৈয়দপুর
+saigon	হো চি মিন সিটি
+saintkittsandnevis	সেন্ট কিটস ও নেভিস
+saintlucia	সেন্ট লুসিয়া
+saintpetersburg	সেন্ট পিটার্সবার্গ
+saintvincentandthegrenadines	সেন্ট ভিনসেন্ট ও গ্রেনাডিনস
+sakhipur	সখিপুর
+saltha	সালথা
+salthaupazila	সালথা
+samoa	সামোয়া
+sandiego	সান দিয়েগো
+sandwhip	সন্দ্বীপ
+sandwip	সন্দ্বীপ
+sanfrancisco	সান ফ্রান্সিসকো
+sanmarino	সান মারিনো
+santhia	সাঁথিয়া
+santiago	সান্তিয়াগো
+saopaulo	সাও পাওলো
+saotomeandprincipe	সাওটোমা ও প্রিন্সিপি
+sapahar	সাপাহার
+saraikandi	সারিয়াকান্দি
+sarail	সরাইল
+sarankhola	শরণখোলা
+sarishabari	সরিষাবাড়ী
+satkania	সাতকানিয়া
+satkhira	সাতক্ষীরা
+satkhirasadar	সাতক্ষীরা সদর
+saturia	সাটুরিয়া
+saudiarabia	সৌদি আরব
+savar	সাভার
+seattle	সিয়াটল
+senbagh	সেনবাগ
+senbug	সেনবাগ
+senegal	সেনেগাল
+seoul	সিউল
+serbia	সার্বিয়া
+seychelles	সেশেলস
+shabhar	সাভার
+shahali	শাহ আলী
+shahalithana	শাহ আলী
+shahbagh	শাহবাগ
+shahbaghthana	শাহবাগ
+shahjadpur	শাহজাদপুর
+shahjahanpur	শাহজাহানপুর
+shahjahanpurthana	শাহজাহানপুর
+shahmakhdum	শাহ মখদুম
+shahmakhdumthana	শাহ মখদুম
+shahrasti	শাহরাস্তি
+shahzadpur	শাহজাদপুর
+shailkupa	শৈলকুপা
+shajahanpur	শাজাহানপুর
+shalikha	শালিখা
+shalla	শাল্লা
+shanghai	সাংহাই
+shantiganj	দক্ষিণ সুনামগঞ্জ
+sharankhola	শরণখোলা
+shariakandi	সারিয়াকান্দি
+shariatpur	শরীয়তপুর
+shariatpursadar	শরিয়তপুর সদর
+sharjah	শারজাহ
+sharsha	শার্শা
+shenzhen	শেনজেন
+sherebanglanagar	শের এ বাংলা নগর
+sherebanglanagarthana	শের এ বাংলা নগর
+sherpur	শেরপুর
+sherpursadar	শেরপুর সদর
+shibaloy	শিবালয়
+shibchar	শিবচর
+shibganj	শিবগঞ্জ
+shibgonj	শিবগঞ্জ
+shibpur	শিবপুর
+shivalaya	শিবালয়
+shodor	সিলেট সদর
+shyamnagar	শ্যামনগর
+shyampur	শ্যামপুর
+shyampurthana	শ্যামপুর
+shymnagar	শ্যামনগর
+siam	থাইল্যান্ড
+siddhirganj	সিদ্ধিরগঞ্জ
+siddhirganjthana	সিদ্ধিরগঞ্জ
+siddirganj	সিদ্ধিরগঞ্জ
+sierraleone	সিয়েরা লিওন
+singair	সিংগাইর
+singapore	সিঙ্গাপুর
+singiar	সিংগাইর
+singra	সিংড়া
+sirajdikhan	সিরাজদিখান
+sirajganj	সিরাজগঞ্জ
+sirajganjsadar	সিরাজগঞ্জ সদর
+sitakunda	সীতাকুন্ড
+slovakia	স্লোভাকিয়া
+slovakrepublic	স্লোভাকিয়া
+slovenia	স্লোভানিয়া
+socialistrepublicofvietnam	ভিয়েতনাম
+solomonislands	সলোমন দ্বীপপুঞ্জ
+somalia	সোমালিয়া
+sonadanga	সোনাডাঙ্গা
+sonadangathana	সোনাডাঙ্গা
+sonagazi	সোনাগাজী
+sonaimori	সোনাইমুড়ী
+sonaimuri	সোনাইমুড়ী
+sonargaon	সোনারগাঁ
+sonatala	সোনাতলা
+southafrica	দক্ষিণ আফ্রিকা
+southgafargaon	দক্ষিণ গফরগাঁও
+southkattali	ইপিজেড
+southkorea	দক্ষিণ কোরিয়া
+southsudan	দক্ষিণ সুদান
+southsunamganj	দক্ষিণ সুনামগঞ্জ
+southsurma	দক্ষিণ সুরমা
+southsurmasubdistrict	দক্ষিণ সুরমা
+spain	স্পেন
+sreebardi	শ্রীবরদী
+sreebordi	শ্রীবরদী
+sreemangal	শ্রীমঙ্গল
+sreenagar	শ্রীনগর
+sreepur	শ্রীপুর
+sreepurgazipur	শ্রীপুর
+srihatta	সিলেট
+srilanka	শ্রীলঙ্কা
+srinagar	শ্রীনগর
+stateoferitrea	ইরিত্রিয়া
+stateofisrael	ইজরায়েল
+stateofkuwait	কুয়েত
+stateoflibya	লিবিয়া
+stateofpalestine	ফিলিস্তিন
+stateofqatar	কাতার
+stockholm	স্টকহোম
+stpetersburg	সেন্ট পিটার্সবার্গ
+subarnachar	সুবর্ণচর
+subornochar	সুবর্ণচর
+sudan	সুদান
+sughatta	সাঘাটা
+sujanagar	সুজানগর
+sullah	শাল্লা
+sultanateofoman	ওমান
+sunamganj	সুনামগঞ্জ
+sunamganjsadar	সুনামগঞ্জ সদর
+sunamganjsadarsouth	দক্ষিণ সুনামগঞ্জ
+sunamgonj	সুনামগঞ্জ
+sundarganj	সুন্দরগঞ্জ
+surabaya	সুরাবায়া
+suriname	সুরিনাম
+sutrapur	সূত্রাপুর
+sutrapurthana	সূত্রাপুর
+sweden	সুইডেন
+swissconfederation	সুইজারল্যান্ড
+switzerland	সুইজারল্যান্ড
+sydney	সিডনি
+syedpur	সৈয়দপুর
+sylhet	সিলেট
+sylhetairport	জালালাবাদ
+sylhetkotwali	জিন্দাবাজার
+sylhetsadar	সিলেট সদর
+syria	সিরিয়া
+syrianarabrepublic	সিরিয়া
+tahirpur	তাহিরপুর
+taipei	তাইপে
+taiwan	তাইওয়ান
+tajikistan	তাজিকিস্তান
+tala	তালা
+taltali	তালতলি
+taltaliupazila	তালতলি
+taltoli	তালতলি
+tangail	টাঙ্গাইল
+tangailsadar	টাঙ্গাইল সদর
+tanore	তানোর
+tanzania	তাঞ্জানিয়া
+taraganj	তারাগঞ্জ
+taragonj	তারাগঞ্জ
+tarail	তাড়াইল
+tarakanda	তারাকান্দা
+tarakandathana	তারাকান্দা
+tarakhanda	তারাকান্দা
+tarash	তাড়াশ
+tazumuddin	তজুমদ্দিন
+tehran	তেহরান
+tejgaon	তেজগাঁও
+tejgaonindarea	তেজগাঁও শিল্প এলাকা
+tejgaonindustrialarea	তেজগাঁও শিল্প এলাকা
+tejgaonindustrialareathana	তেজগাঁও শিল্প এলাকা
+tejgaonthana	তেজগাঁও
+teknaf	টেকনাফ
+tentulia	তেতুলিয়া
+terokhada	তেরখাদা
+tetulia	তেতুলিয়া
+thailand	থাইল্যান্ড
+thakurgaon	ঠাকুরগাঁও
+thakurgaonsadar	ঠাকুরগাঁও সদর
+thanchi	থানচি
+thimphu	থিম্পু
+timorleste	তিমুর-লেস্তে
+titas	তিতাস
+togo	টোগো
+togoleserepublic	টোগো
+tokyo	টোকিও
+tonga	টোঙ্গা
+tongi	টঙ্গী
+tongibari	টংগীবাড়ি
+tongibazar	টঙ্গী
+tongithana	টঙ্গী
+toronto	টরন্টো
+trinidadandtobago	ত্রিনিনাদ ও টোব্যাগো
+trishal	ত্রিশাল
+tungipara	টুংগীপাড়া
+tunisia	তিউনিসিয়া
+tunisianrepublic	তিউনিসিয়া
+turag	তুরাগ
+turagthana	তুরাগ
+turkey	তুরস্ক
+turkiye	তুরস্ক
+turkmenistan	তুর্কমেনিস্তান
+tuvalu	টুভালু
+uae	সংযুক্ত আরব আমিরাত
+uganda	উগান্ডা
+uk	যুক্তরাজ্য
+ukhia	উখিয়া
+ukhiya	উখিয়া
+ukraine	ইউক্রেন
+ulipur	উলিপুর
+ullahpara	উল্লাপাড়া
+ullapara	উল্লাপাড়া
+unionofthecomoros	কমোরোস
+unitedarabemirates	সংযুক্ত আরব আমিরাত
+unitedkingdom	যুক্তরাজ্য
+unitedkingdomofgreatbritainandnorthernireland	যুক্তরাজ্য
+unitedmexicanstates	মেক্সিকো
+unitedrepublicoftanzania	তাঞ্জানিয়া
+unitedstates	মার্কিন যুক্তরাষ্ট্র
+unitedstatesofamerica	মার্কিন যুক্তরাষ্ট্র
+uruguay	উরুগুয়ে
+us	মার্কিন যুক্তরাষ্ট্র
+usa	মার্কিন যুক্তরাষ্ট্র
+uttara	উত্তরা
+uttaramodeltown	উত্তরা
+uttarathana	উত্তরা
+uttarkhan	উত্তরখান
+uttarkhanthana	উত্তরখান
+uzbekistan	উজবেকিস্তান
+vancouver	ভ্যাঙ্কুভার
+vanuatu	ভানুয়াটু
+varanasi	বারাণসী
+vaticancity	ভ্যাটিকান সিটি
+vaticancitystate	ভ্যাটিকান সিটি
+venezuela	ভেনেজুয়েলা
+venice	ভেনিস
+vienna	ভিয়েনা
+vientiane	ভিয়েনতিয়েন
+vietnam	ভিয়েতনাম
+warsaw	ওয়ারশ
+washingtondc	ওয়াশিংটন ডিসি
+wazirpur	উজিরপুর
+wellington	ওয়েলিংটন
+yangon	ইয়াঙ্গুন
+yemen	ইয়েমেন
+zajira	জাজিরা
+zakiganj	জকিগঞ্জ
+zambia	জাম্বিয়া
+zanjira	জাজিরা
+zianagar	জিয়ানগর
+zimbabwe	জিম্বাবোয়ে
+zindabazar	জিন্দাবাজার
+zindabazarthana	জিন্দাবাজার
+zurich	জুরিখ

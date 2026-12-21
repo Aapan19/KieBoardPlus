@@ -37,6 +37,8 @@ import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -94,9 +96,9 @@ fun SettingsMainScreen(
                     )
                     Text(
                         text = if (!isImeEnabled) {
-                            "Enable Kiebord in Android system settings to begin typing."
+                            "Enable KieBoard+ in Android system settings to begin typing."
                         } else {
-                            "Kiebord is enabled, but not set as your active input method."
+                            "KieBoard+ is enabled, but not set as your active input method."
                         },
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
@@ -151,59 +153,9 @@ fun SettingsMainScreen(
                     }
                 }
             }
-        } else {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.activeCardBg),
-                border = BorderStroke(1.dp, colors.activeCardBorder)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_launcher_foreground),
-                        contentDescription = "Kiebord Logo",
-                        modifier = Modifier.size(36.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Kiebord is Active",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.activeCardText
-                        )
-                        Text(
-                            text = "Ready to type in all applications",
-                            fontSize = 12.sp,
-                            color = colors.activeCardSubtext
-                        )
-                    }
-                    Button(
-                        onClick = { onNavigate(SettingsScreen.Onboarding) },
-                        shape = CircleShape,
-                        modifier = Modifier.height(36.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.activeBtnBg,
-                            contentColor = colors.activeBtnText
-                        ),
-                        border = BorderStroke(1.dp, colors.activeBtnBorder)
-                    ) {
-                        Text(
-                            text = "Wizard",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        if (!isImeEnabled || !isImeSelected) Spacer(modifier = Modifier.height(16.dp))
 
         SettingsGroup {
             SettingsNavigationItem(
@@ -271,6 +223,20 @@ fun SettingsMainScreen(
             )
 
             SettingsNavigationItem(
+                title = "Translator",
+                icon = Icons.Outlined.Translate,
+                position = GroupPosition.MIDDLE,
+                onClick = { onNavigate(SettingsScreen.Translator) }
+            )
+
+            SettingsNavigationItem(
+                title = "API",
+                icon = Icons.Outlined.Key,
+                position = GroupPosition.MIDDLE,
+                onClick = { onNavigate(SettingsScreen.Api) }
+            )
+
+            SettingsNavigationItem(
                 title = "Personal Dictionary",
                 icon = Icons.AutoMirrored.Outlined.MenuBook,
                 position = GroupPosition.MIDDLE,
@@ -306,7 +272,7 @@ fun SettingsMainScreen(
             )
 
             SettingsNavigationItem(
-                title = "About Kiebord",
+                title = "About KieBoard+",
                 iconResId = R.drawable.ic_launcher_foreground,
                 position = GroupPosition.BOTTOM,
                 onClick = { onNavigate(SettingsScreen.About) }

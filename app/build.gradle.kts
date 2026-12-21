@@ -4,17 +4,21 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The About page links follow the repository this app is built from (GitHub Actions sets GITHUB_REPOSITORY).
+val repoSlug = System.getenv("GITHUB_REPOSITORY")?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) } ?: "Aapan19/KieBoardPlus"
+
 android {
     namespace = "com.codepotro.borno.kiebord"
     compileSdk = 36
     ndkVersion = "26.2.11394342"
 
     defaultConfig {
-        applicationId = "com.codepotro.borno.kiebord"
+        applicationId = "com.codepotro.borno.kiebord.plus"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.3.6"
+        versionCode = 32
+        versionName = "1.0.1"
+        buildConfigField("String", "REPO_SLUG", "\"$repoSlug\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -28,6 +32,17 @@ android {
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             }
+        }
+    }
+
+    // One smaller APK per phone type instead of a single huge APK with every CPU type inside.
+    // Almost all current phones (including Redmi Note 12) need arm64-v8a.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
         }
     }
 
@@ -47,6 +62,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     androidResources {

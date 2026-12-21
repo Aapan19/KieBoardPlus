@@ -15,7 +15,7 @@ data class KiebordPreferences(
     val showNumberRow: Boolean = false,
     val showKeyBorders: Boolean = true,
     val showKeyShadows: Boolean = true,
-    val showKeyPopups: Boolean = true,
+    val showKeyPopups: Boolean = false,
     val showSecondaryKeys: Boolean = true,
     val showGlobeKey: Boolean = true,
     val showEmojiKey: Boolean = false,
@@ -23,14 +23,14 @@ data class KiebordPreferences(
     val recentEmojis: List<String> = emptyList(),
 
     // Preferences & Haptics
-    val vibrateOnKeypress: Boolean = true,
+    val vibrateOnKeypress: Boolean = false,
     val vibrationType: String = VIBRATION_TYPE_HAPTIC,
     val vibrationStrength: Int = 50, // 0 - 100%
     val soundOnKeypress: Boolean = false,
     val soundVolume: Int = 100, // 1 - 100%
     val longPressDelayMs: Int = 300, // 100 - 600 ms
     val longPressPrimaryShortcutsEnabled: Boolean = true,
-    val longPressPrimaryShortcutsSecondary: Boolean = true,
+    val longPressPrimaryShortcutsSecondary: Boolean = false,
     val cursorTrackpadEnabled: Boolean = true,
     val spacebarSwipeMode: String = SPACEBAR_MODE_SWIPE_LAYOUT_HOLD_CURSOR,
     val oneHandedMode: String = ONE_HANDED_OFF,
@@ -46,7 +46,7 @@ data class KiebordPreferences(
     val longPressDeleteEnabled: Boolean = true,
     val selectiveDeleteEnabled: Boolean = true,
     val selectiveDeleteMode: String = DELETE_MODE_WORD,
-    val fastDeleteEnabled: Boolean = false,
+    val fastDeleteEnabled: Boolean = true,
     val volumeKeyGesturesEnabled: Boolean = false,
     val volumeKeyGestureAction: String = VOLUME_ACTION_MOVE_CURSOR,
 
@@ -54,19 +54,21 @@ data class KiebordPreferences(
     val primaryLayoutId: String = LAYOUT_EN_QWERTY,
     val enabledLayoutIds: Set<String> = linkedSetOf(
         LAYOUT_EN_QWERTY,
-        LAYOUT_BN_BORNO,
-        LAYOUT_BN_NATIONAL
+        LAYOUT_BN_BORNO
     ),
 
     // Corrections & Suggestions
     val suggestionsEnabled: Boolean = true,
-    val nextWordPrediction: Boolean = true,
+    val nextWordPrediction: Boolean = false,
     val phoneticAutoCorrect: Boolean = true,
+    val multilingualTyping: Boolean = false,
+    val animationsEnabled: Boolean = true,
     val bengaliSmartPhonetic: Boolean = true,
     val bengaliShowRawInputCandidate: Boolean = true,
-    val bornoRememberSuggestionChoice: Boolean = false,
+    val bornoRememberSuggestionChoice: Boolean = true,
     val learnedWordsEnabled: Boolean = true,
-    val gestureTypingEnabled: Boolean = true,
+    val learnedWordsMinOccurrences: Int = DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES,
+    val gestureTypingEnabled: Boolean = false,
     val showGestureTrail: Boolean = true,
     val autoCapitalization: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
@@ -86,14 +88,14 @@ data class KiebordPreferences(
     val voiceTypingEnabled: Boolean = true,
     val voiceTypingProvider: String = VOICE_PROVIDER_GOOGLE,
 
-    val autoDeleteRecentClips: Boolean = false,
-    val autoDeleteRecentClipsDurationHours: Int = 24,
+    val autoDeleteRecentClips: Boolean = true,
+    val autoDeleteRecentClipsDurationHours: Int = 48,
 
     // Layout-specific dynamic extra row overrides ("${layoutId}_${rowId}" -> Boolean)
     val extraRowOverrides: Map<String, Boolean> = emptyMap(),
 
     // Physical / Hardware Keyboard
-    val hardwareKeyboardEnabled: Boolean = true,
+    val hardwareKeyboardEnabled: Boolean = false,
     val hardwareShowToolbar: Boolean = true,
     val hardwareShowOnScreenKeyboard: Boolean = false,
     val hardwareLayoutSwitchShortcut: String = HW_SHORTCUT_CTRL_SPACE,
@@ -157,8 +159,13 @@ data class KiebordPreferences(
         const val SUGGESTION_BAR_MODE_NORMAL = "normal"
         const val SUGGESTION_BAR_MODE_SCROLLABLE = "scrollable"
 
+        const val MIN_LEARNED_WORDS_OCCURRENCES = 1
+        const val MAX_LEARNED_WORDS_OCCURRENCES = 5
+        const val DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES = 2
+
         const val LAYOUT_EN_QWERTY = "en_qwerty"
         const val LAYOUT_BN_BORNO = "bn_borno"
+        const val LAYOUT_BN_BORNO_PHONETIC = "bn_borno_phonetic" // original upstream বর্ণ ফোনেটিক
         const val LAYOUT_BN_AVRO = "bn_avro"
         const val LAYOUT_BN_PROBHAT = "bn_probhat"
         const val LAYOUT_BN_NATIONAL = "bn_national"

@@ -5,6 +5,21 @@ on:
     branches:
       - main
       - feature/borno-plus-cloud-debug-build
+      - feature/borno-plus-phonetic-candidates
+      - feature/word-backup
+      - feature/bergamot
+      - feature/borno-phonetic-layout
+      - feature/clipboard-edit
+      - chore/licenses-bergamot
+      - feature/logo-notext
+      - feature/engine-label-toggle
+      - feature/smooth-animations
+      - feature/upstream-sync
+      - feature/kieboard-plus-sync
+      - feature/clipboard-plus
+      - feature/translator
+      - feature/editions
+      - feature/size-reduction
   workflow_dispatch:
 
 permissions:
@@ -45,8 +60,35 @@ jobs:
           echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;26.2.11394342"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.2.11394342" >> $GITHUB_ENV
 
+      - name: Run Rust transliteration tests
+        run: cargo test --manifest-path native/borno-engine/Cargo.toml
+
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
+
+      - name: Run Borno+ dictionary and phonetic unit tests
+        run: >-
+          ./gradlew :feature:ime:testDebugUnitTest
+          --tests "com.codepotro.borno.feature.ime.translit.BornoLexiconTest"
+          --tests "com.codepotro.borno.feature.ime.translit.PhoneticAutoCorrectTest"
+          --tests "com.codepotro.borno.feature.ime.translit.MultilingualStateTest"
+          --tests "com.codepotro.borno.feature.ime.clipboard.SandboxedClipboardManagerTest"
+          --no-daemon
+
+      - name: Run keyboard preference default tests
+        run: >-
+          ./gradlew :core:data:testDebugUnitTest
+          --tests "com.codepotro.borno.data.prefs.KiebordPreferencesTest"
+          --tests "com.codepotro.borno.data.dictionary.LearnedWordsBackupTest"
+          --tests "com.codepotro.borno.data.dictionary.BornoSuggestionChoiceRepositoryTest"
+          --no-daemon
+
+      - name: Compile Medium and Lite editions
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+        run: |
+          ./gradlew :app:compileDebugKotlin -Pedition=medium --no-daemon
+          ./gradlew :app:compileDebugKotlin -Pedition=lite --no-daemon
 
       - name: Build Debug APK
         env:

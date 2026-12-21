@@ -1,5 +1,9 @@
 package com.codepotro.borno.feature.ime.ui.suggestion
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,8 +52,26 @@ data class SuggestionCandidate(
     val isPrimary: Boolean = false,
     val rawInput: String? = null,
     val isLearned: Boolean = false,
-    val isEmoji: Boolean = false
+    val isEmoji: Boolean = false,
+    val isEnglishCandidate: Boolean = false
 )
+
+/**
+ * Gboard-style toolbar transition: when this content is first composed (suggestions replacing the
+ * tool icons, or the icons coming back) it fades in while sliding a few dp in from the left.
+ * About 170 ms, so it never feels slow.
+ */
+@Composable
+fun Modifier.slideFadeIn(enabled: Boolean): Modifier {
+    if (!enabled) return this
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(170, easing = LinearOutSlowInEasing)) }
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationX = (p - 1f) * 28.dp.toPx()
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -63,6 +85,7 @@ fun SuggestionStripView(
     isFloating: Boolean = false,
     maxVisibleCandidates: Int = 3,
     onExpandToggle: (() -> Unit)? = null,
+    animate: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     if (candidates.isEmpty()) return
@@ -73,6 +96,7 @@ fun SuggestionStripView(
 
     BoxWithConstraints(
         modifier = modifier
+            .slideFadeIn(animate)
             .fillMaxHeight()
             .padding(vertical = (2 * scaleFactor).coerceIn(1f, 3f).dp)
     ) {

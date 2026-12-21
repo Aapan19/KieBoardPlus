@@ -164,7 +164,7 @@ fun SettingsUnifiedTopBar(
 ) {
     val colors = LocalSettingsColors.current
     val title = when (screen) {
-        is SettingsScreen.Main -> "Kiebord"
+        is SettingsScreen.Main -> "KieBoard+"
         is SettingsScreen.AppearanceThemes -> "Appearance & Themes"
         is SettingsScreen.ThemeDesigner -> "Theme Studio"
         is SettingsScreen.KeyboardLayouts -> "Keyboard Layouts"
@@ -175,9 +175,11 @@ fun SettingsUnifiedTopBar(
         is SettingsScreen.PersonalDictionary -> "Personal Dictionary"
         is SettingsScreen.Clipboard -> "Clipboard"
         is SettingsScreen.ClipboardManager -> "Manage Clips"
+        is SettingsScreen.Translator -> "Translator"
+        is SettingsScreen.Api -> "API"
         is SettingsScreen.VoiceTyping -> "Voice Typing"
         is SettingsScreen.BackupRestore -> "Backup & Restore"
-        is SettingsScreen.About -> "About Kiebord"
+        is SettingsScreen.About -> "About KieBoard+"
         is SettingsScreen.Onboarding -> "Setup Wizard"
     }
 
@@ -193,6 +195,8 @@ fun SettingsUnifiedTopBar(
         is SettingsScreen.PersonalDictionary -> "Custom words & shortcut mappings"
         is SettingsScreen.Clipboard -> "Clipboard preferences & cleanup"
         is SettingsScreen.ClipboardManager -> "Search, filter & organize clips"
+        is SettingsScreen.Translator -> "Engines, languages & offline packs"
+        is SettingsScreen.Api -> "API keys for online translators"
         is SettingsScreen.VoiceTyping -> "Speech recognition & providers"
         is SettingsScreen.BackupRestore -> "Import, export & data migration"
         is SettingsScreen.About -> null
@@ -215,7 +219,7 @@ fun SettingsUnifiedTopBar(
             if (mainState) {
                 Image(
                     painter = painterResource(R.drawable.ic_launcher),
-                    contentDescription = "Kiebord Logo",
+                    contentDescription = "KieBoard+ Logo",
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
@@ -246,7 +250,7 @@ fun SettingsUnifiedTopBar(
             Column {
                 if (isMain) {
                     MorphGreetingText(
-                        words = listOf("Kiebord", "Borno Keyboard CE"),
+                        words = listOf("KieBoard+"),
                         textColor = colors.textPrimary,
                         fontSize = 28.sp,
                         height = 36.dp,

@@ -17,6 +17,15 @@ class KiebordPreferencesTest {
     }
 
     @Test
+    fun testKeypressAndGlideDefaultsAreOff() {
+        val prefs = KiebordPreferences()
+        assertEquals(false, prefs.vibrateOnKeypress)
+        assertEquals(false, prefs.showKeyPopups)
+        assertEquals(false, prefs.gestureTypingEnabled)
+        assertEquals(false, prefs.multilingualTyping)
+    }
+
+    @Test
     fun testEmojiSuggestionsDefaultAndMutation() {
         val prefs = KiebordPreferences()
         assertEquals(true, prefs.emojiSuggestions)
@@ -37,19 +46,33 @@ class KiebordPreferencesTest {
     @Test
     fun testBornoRememberSuggestionChoiceDefaultAndMutation() {
         val prefs = KiebordPreferences()
-        assertEquals(false, prefs.bornoRememberSuggestionChoice)
+        assertEquals(true, prefs.bornoRememberSuggestionChoice)
 
         val enabledPrefs = prefs.copy(bornoRememberSuggestionChoice = true)
         assertEquals(true, enabledPrefs.bornoRememberSuggestionChoice)
     }
 
     @Test
+    fun testRequestedPreferenceDefaultsAndMutation() {
+        val prefs = KiebordPreferences()
+        assertEquals(false, prefs.nextWordPrediction)
+        assertEquals(false, prefs.hardwareKeyboardEnabled)
+
+        val enabled = prefs.copy(
+            nextWordPrediction = true,
+            hardwareKeyboardEnabled = true
+        )
+        assertEquals(true, enabled.nextWordPrediction)
+        assertEquals(true, enabled.hardwareKeyboardEnabled)
+    }
+
+    @Test
     fun testFastDeleteEnabledDefaultAndMutation() {
         val prefs = KiebordPreferences()
-        assertEquals(false, prefs.fastDeleteEnabled)
+        assertEquals(true, prefs.fastDeleteEnabled)
 
-        val enabledPrefs = prefs.copy(fastDeleteEnabled = true)
-        assertEquals(true, enabledPrefs.fastDeleteEnabled)
+        val disabledPrefs = prefs.copy(fastDeleteEnabled = false)
+        assertEquals(false, disabledPrefs.fastDeleteEnabled)
     }
 
     @Test
@@ -73,8 +96,8 @@ class KiebordPreferencesTest {
     @Test
     fun testAutoDeleteRecentClipsDefaultsAndMutation() {
         val prefs = KiebordPreferences()
-        assertEquals(false, prefs.autoDeleteRecentClips)
-        assertEquals(24, prefs.autoDeleteRecentClipsDurationHours)
+        assertEquals(true, prefs.autoDeleteRecentClips)
+        assertEquals(48, prefs.autoDeleteRecentClipsDurationHours)
 
         val updated = prefs.copy(autoDeleteRecentClips = true, autoDeleteRecentClipsDurationHours = 12)
         assertEquals(true, updated.autoDeleteRecentClips)
@@ -123,7 +146,7 @@ class KiebordPreferencesTest {
     @Test
     fun testLongPressPrimaryShortcutsSecondaryDefaultAndMutation() {
         val prefs = KiebordPreferences()
-        assertEquals(true, prefs.longPressPrimaryShortcutsSecondary)
+        assertEquals(false, prefs.longPressPrimaryShortcutsSecondary)
 
         val primaryPrefs = prefs.copy(longPressPrimaryShortcutsSecondary = false)
         assertEquals(false, primaryPrefs.longPressPrimaryShortcutsSecondary)
@@ -193,5 +216,20 @@ class KiebordPreferencesTest {
         )
         assertEquals(true, updated.showEmojiRow)
         assertEquals(listOf("😊", "🔥"), updated.recentEmojis)
+    }
+
+    @Test
+    fun testLearnedWordsMinOccurrencesDefaultAndMutation() {
+        val prefs = KiebordPreferences()
+        assertEquals(2, KiebordPreferences.DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES)
+        assertEquals(1, KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES)
+        assertEquals(5, KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES)
+        assertEquals(2, prefs.learnedWordsMinOccurrences)
+
+        val stricter = prefs.copy(learnedWordsMinOccurrences = 4)
+        assertEquals(4, stricter.learnedWordsMinOccurrences)
+
+        val instant = prefs.copy(learnedWordsMinOccurrences = 1)
+        assertEquals(1, instant.learnedWordsMinOccurrences)
     }
 }

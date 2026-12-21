@@ -2,6 +2,32 @@
 
 
 object PhoneticAutoCorrect {
+    // Common Bangladeshi Banglish spellings that need whole-word phonetic
+    // interpretation rather than character-by-character transliteration.
+    private val bornoAliases = mapOf(
+        "ekoi" to "একই",
+        "kono" to "কোনো",
+        "ko" to "কো",
+        "asteche" to "আসতেছে",
+        "ektu" to "একটু",
+        "podda" to "পদ্মা",
+        "dhukle" to "ঢুকলে",
+        "dorkar" to "দরকার",
+        "opsion" to "অপশন",
+        "option" to "অপশন",
+        "ripo" to "রিপো",
+        "engreji" to "ইংরেজি",
+        "ingreji" to "ইংরেজি",
+        "byaborito" to "ব্যবহৃত",
+        "asto" to "আসত",
+        "leyout" to "লেআউট",
+        "leout" to "লেআউট"
+    )
+
+    /** Exact whole-word aliases for common Borno+ Banglish spellings. */
+    fun lookupBornoAlias(raw: String): String? =
+        if (raw.isEmpty()) null else bornoAliases[raw.lowercase()]
+
     private const val TABLE_SIZE = 8192
     private const val MASK = TABLE_SIZE - 1
 

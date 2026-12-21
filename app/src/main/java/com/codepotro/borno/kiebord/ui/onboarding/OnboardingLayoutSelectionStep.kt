@@ -73,8 +73,13 @@ fun OnboardingLayoutSelectionStep(
             ),
             LayoutOption(
                 id = KiebordPreferences.LAYOUT_BN_BORNO,
-                title = "বর্ণ ফোনেটিক",
+                title = "Borno+",
                 subtitle = "Smart transliteration: type 'ami' -> 'আমি'"
+            ),
+            LayoutOption(
+                id = KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC,
+                title = "বর্ণ ফোনেটিক",
+                subtitle = "Original Borno Phonetic: type 'ami' -> 'আমি'"
             ),
             LayoutOption(
                 id = KiebordPreferences.LAYOUT_BN_NATIONAL,
@@ -99,7 +104,7 @@ fun OnboardingLayoutSelectionStep(
         )
     }
 
-    val displayedLayouts = remember(layoutOptions) { layoutOptions.take(6) }
+    val displayedLayouts = remember(layoutOptions) { layoutOptions.take(7) }
 
     var enabledLayouts by remember(initialEnabledLayouts) { mutableStateOf(initialEnabledLayouts) }
     var primaryLayout by remember(initialPrimaryLayout) { mutableStateOf(initialPrimaryLayout) }

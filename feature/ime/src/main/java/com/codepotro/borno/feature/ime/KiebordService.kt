@@ -46,6 +46,7 @@ import com.codepotro.borno.common.model.KeyType
 import com.codepotro.borno.common.model.KeyboardLayoutDef
 import com.codepotro.borno.common.model.ShiftState
 import com.codepotro.borno.data.dictionary.BornoSuggestionChoiceRepository
+import com.codepotro.borno.data.dictionary.LearnedWordsAutoBackup
 import com.codepotro.borno.data.dictionary.PersonalDictionaryRepository
 import com.codepotro.borno.data.dictionary.UserDictionaryRepository
 import com.codepotro.borno.data.langpack.LanguagePackRepository
@@ -61,6 +62,9 @@ import com.codepotro.borno.feature.ime.ui.hardware.HardwareKeyboardBar
 import com.codepotro.borno.feature.ime.lifecycle.KeyboardViewLifecycleOwner
 import com.codepotro.borno.feature.ime.translit.BengaliBstiEngine
 import com.codepotro.borno.feature.ime.translit.BornoTransliterationManager
+import com.codepotro.borno.feature.ime.translit.MultilingualState
+import com.codepotro.borno.feature.ime.translit.BornoLexicon
+import com.codepotro.borno.feature.ime.translit.PhoneticAutoCorrect
 import com.codepotro.borno.feature.ime.translit.GenericTransliterationManager
 import com.codepotro.borno.feature.ime.translit.TransliterationManager
 import com.codepotro.borno.feature.ime.ui.emoji.EmojiFontManager
@@ -145,6 +149,7 @@ class KiebordService : InputMethodService() {
 
     private fun isPhoneticLayout(layout: KeyboardLayoutDef = activeLayout): Boolean {
         return layout.id == KiebordPreferences.LAYOUT_BN_BORNO ||
+                layout.id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC ||
                 layout.id == KiebordPreferences.LAYOUT_BN_AVRO
     }
 
@@ -259,6 +264,18 @@ class KiebordService : InputMethodService() {
         }
     }
 
+    private val multilingualState = MultilingualState()
+
+    /** Borno+ and the original বর্ণ ফোনেটিক share keys, English/Bangla mixing and the phonetic suggestion strip. */
+    private fun isBornoFamilyLayout(id: String): Boolean =
+        id == KiebordPreferences.LAYOUT_BN_BORNO || id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC
+
+    private fun isMultilingualActive(): Boolean =
+        preferencesState.multilingualTyping && isBornoFamilyLayout(activeLayout.id)
+
+    private fun isTypingEnglishInBorno(): Boolean =
+        isMultilingualActive() && multilingualState.isEnglish
+
     private fun getTransliterationManager(): TransliterationManager {
         if (isM17nLayout() && !NativeEngine.isM17nLayoutReady(activeLayout.id)) {
             ensureLayoutProcessorInitialized(activeLayout)
@@ -272,6 +289,7 @@ class KiebordService : InputMethodService() {
             (transliterationManager as? GenericTransliterationManager)?.isAutoCorrectEnabled = preferencesState.phoneticAutoCorrect
         }
         (transliterationManager as? GenericTransliterationManager)?.let { mgr ->
+            mgr.keepRawProvider = { isTypingEnglishInBorno() }
             mgr.suggestionChoiceProvider = { raw ->
                 if (::bornoSuggestionChoiceRepo.isInitialized &&
                     preferencesState.bornoRememberSuggestionChoice &&
@@ -294,6 +312,12 @@ class KiebordService : InputMethodService() {
     private val symbolModeAutoReturn = SymbolModeAutoReturnState()
     private var colorScheme by mutableStateOf(KeyboardColorScheme.DefaultDark)
     private var navBarInsetBottomPx by mutableIntStateOf(0)
+    private var inputComposeView: ComposeView? = null
+    private var isImeWindowVisible: Boolean = false
+    private var lastNavBarInsetOrientation: Int = Configuration.ORIENTATION_UNDEFINED
+    private var lastAppliedNavWindowHash: Int = 0
+    private var lastAppliedNavBarColorArgb: Int? = null
+    private var lastAppliedLightNavBars: Boolean? = null
     private var activeSuggestions by mutableStateOf<List<SuggestionCandidate>>(emptyList())
     private lateinit var clipboardManager: SandboxedClipboardManager
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
@@ -307,6 +331,82 @@ class KiebordService : InputMethodService() {
     private var selectionAnchor: Int? = null
     private var selectionCursor: Int? = null
     private var inputSessionId by mutableIntStateOf(0)
+    private var translatorResetTick by mutableIntStateOf(0)
+    private var translatorSandbox by androidx.compose.runtime.mutableStateOf<com.codepotro.borno.feature.ime.translate.TranslatorSandboxConnection?>(null)
+    private var translationWritten = false
+    /** Id of the clipboard entry being edited, or null. While set, the sandbox box holds that entry's text. */
+    private var clipboardEditEntryId by androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    /** While the translator is open the keyboard types into a private box instead of the app's field. */
+    override fun getCurrentInputConnection(): android.view.inputmethod.InputConnection? =
+        translatorSandbox ?: super.getCurrentInputConnection()
+
+    private fun startClipboardEdit(entry: com.codepotro.borno.feature.ime.clipboard.ClipboardEntry) {
+        if (entry.isImage) return
+        val info = currentEditorInfoState ?: currentInputEditorInfo
+        if (InputModeResolver.isPasswordField(info)) return
+        finishComposing()
+        getTransliterationManager().reset()
+        clearComposingState()
+        translationWritten = false
+        val box = com.codepotro.borno.feature.ime.translate.TranslatorSandboxConnection()
+        box.setText(entry.text)
+        translatorSandbox = box
+        clipboardEditEntryId = entry.id
+    }
+
+    private fun finishClipboardEdit(save: Boolean) {
+        val id = clipboardEditEntryId ?: return
+        val box = translatorSandbox
+        if (save && box != null) {
+            val newText = box.snapshotText()
+            com.codepotro.borno.feature.ime.clipboard.SandboxedClipboardManager.getInstance(applicationContext).updateClipText(id, newText)
+        }
+        clipboardEditEntryId = null
+        translatorSandbox = null
+        getTransliterationManager().reset()
+        clearComposingState()
+    }
+
+    private fun setTranslatorActive(active: Boolean) {
+        // The edit box owns the private input while a clipboard entry is being edited.
+        if (clipboardEditEntryId != null) return
+        if (active) {
+            if (translatorSandbox != null) return
+            val info = currentEditorInfoState ?: currentInputEditorInfo
+            if (InputModeResolver.isPasswordField(info)) return
+            finishComposing()
+            getTransliterationManager().reset()
+            clearComposingState()
+            translationWritten = false
+            translatorSandbox = com.codepotro.borno.feature.ime.translate.TranslatorSandboxConnection()
+        } else {
+            closeTranslatorSandbox()
+        }
+    }
+
+    private fun closeTranslatorSandbox() {
+        if (translatorSandbox == null) return
+        if (clipboardEditEntryId != null) { finishClipboardEdit(save = false); return }
+        translatorSandbox = null
+        getTransliterationManager().reset()
+        clearComposingState()
+        // Keep the translation in the app's field as normal text.
+        super.getCurrentInputConnection()?.finishComposingText()
+        translationWritten = false
+    }
+
+    /** Puts the newest translation into the app's field, replacing the previous one. */
+    private fun writeTranslationToRealField(translated: String) {
+        val real = super.getCurrentInputConnection() ?: return
+        if (translatorSandbox == null) return
+        if (translated.isEmpty() && !translationWritten) return
+        real.beginBatchEdit()
+        real.setComposingText(translated, 1)
+        real.endBatchEdit()
+        translationWritten = translated.isNotEmpty()
+    }
+
     private var resetPanelsOnNextShow = false
     private var lastDeletedBatchState by mutableStateOf<String?>(null)
     private var isBornoEasyKarMode by mutableStateOf(false)
@@ -315,6 +415,11 @@ class KiebordService : InputMethodService() {
     private lateinit var hardwareKeyboardDetector: HardwareKeyboardDetector
     private var isHardwareKeyboardConnected by mutableStateOf(false)
     private var hardwareForceExpandSoftKeyboard by mutableStateOf(false)
+    private var lastSessionPackageName: String? = null
+    private var lastSessionFieldId: Int = 0
+    private var lastSessionInputClass: Int = -1
+    private var lastSessionIsPassword: Boolean = false
+    private var lastSessionInitWasSameEditorRestart: Boolean = false
     private var sessionInitializedInOnStartInput: Boolean = false
     private var hardwareKeyProcessorInstance: HardwareKeyEventProcessor? = null
 
@@ -450,6 +555,8 @@ class KiebordService : InputMethodService() {
         super.onCreate()
         preferencesRepo = KiebordPreferencesRepository.getInstance(this)
         layoutRepo = LayoutRepository.getInstance(this)
+        layoutRepo.onLayoutsChanged = { com.codepotro.borno.theme.PerKeyReferenceLayouts.notifyChanged() }
+        com.codepotro.borno.theme.PerKeyReferenceLayouts.registerProvider { layoutRepo.getAllLoadedLayouts() }
         languagePackRepo = LanguagePackRepository.getInstance(this)
         clipboardManager = SandboxedClipboardManager.getInstance(this)
         try {
@@ -457,6 +564,7 @@ class KiebordService : InputMethodService() {
                 ?.addPrimaryClipChangedListener(clipboardListener)
         } catch (_: Exception) {}
         clipboardManager.syncFromSystemClipboard(this)
+        clipboardManager.screenshotWatcher()?.start()
         userDictionaryRepo = UserDictionaryRepository.getInstance(this)
         bornoSuggestionChoiceRepo = BornoSuggestionChoiceRepository.getInstance(this)
         personalDictionaryRepo = PersonalDictionaryRepository.getInstance(this)
@@ -501,6 +609,19 @@ class KiebordService : InputMethodService() {
         }
 
         ensureLayoutProcessorInitialized(primaryAlphaLayout)
+
+        // Load the larger Borno+ word dictionaries off the UI thread.
+        // They are isolated to the Borno+ transliteration path.
+        serviceScope.launch(Dispatchers.IO) {
+            if (BornoLexicon.initialize(this@KiebordService)) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    if (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
+                        (getTransliterationManager() as? GenericTransliterationManager)?.refreshComposing()
+                        updateSuggestions()
+                    }
+                }
+            }
+        }
 
         val initialLang = if (isBanglaLayout(activeLayout)) "bn" else "en"
         val secondaryLang = if (initialLang == "bn") "en" else "bn"
@@ -552,6 +673,7 @@ class KiebordService : InputMethodService() {
 
     private fun applyPreferences(prefs: KiebordPreferences) {
         preferencesState = prefs
+        userDictionaryRepo.updateLearnThreshold(prefs.learnedWordsMinOccurrences)
         clipboardManager.updateAutoDeletePolicy(
             enabled = prefs.autoDeleteRecentClips,
             durationHours = prefs.autoDeleteRecentClipsDurationHours
@@ -577,7 +699,7 @@ class KiebordService : InputMethodService() {
             lastShiftTapTime = 0L
             primaryAlphaLayout = targetPrimary
             ensureLayoutProcessorInitialized(targetPrimary)
-            if (!isSymbolsMode) {
+            if (!isSymbolsMode && !PredefinedLayouts.isNumberLayout(activeLayout.id)) {
                 activeLayout = targetPrimary
             }
             updateAutoCapitalizationState()
@@ -600,6 +722,11 @@ class KiebordService : InputMethodService() {
         if (KiebordPreferences.isAdaptiveTheme(preferencesState.theme)) {
             val isDark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             colorScheme = com.codepotro.borno.theme.ThemeRepository.getInstance(this).getColorScheme(preferencesState.theme, this, isDark = isDark)
+        }
+        if (newConfig.orientation != lastNavBarInsetOrientation) {
+            lastNavBarInsetOrientation = newConfig.orientation
+            navBarInsetBottomPx = 0
+            requestInputWindowInsets(postFollowUp = true)
         }
         syncNavigationBarAppearance()
     }
@@ -626,35 +753,75 @@ class KiebordService : InputMethodService() {
         return fallback
     }
 
+    private fun resolveNavBarBottomInsetPx(insets: WindowInsetsCompat): Int {
+        val visibleBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val stableBottom = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom
+            maxOf(visibleBottom, stableBottom)
+        } else {
+            visibleBottom
+        }
+        return resolved.coerceAtLeast(0)
+    }
+
+    private fun requestInputWindowInsets(postFollowUp: Boolean = false) {
+        val composeView = inputComposeView
+        val decorView = window?.window?.decorView
+        when {
+            composeView != null && composeView.isAttachedToWindow -> ViewCompat.requestApplyInsets(composeView)
+            decorView != null && decorView.isAttachedToWindow -> ViewCompat.requestApplyInsets(decorView)
+        }
+        if (postFollowUp) {
+            val postTarget: View = composeView ?: decorView ?: return
+            postTarget.post {
+                if (!isImeWindowVisible) return@post
+                val currentView = inputComposeView ?: window?.window?.decorView ?: return@post
+                if (currentView.isAttachedToWindow) {
+                    ViewCompat.requestApplyInsets(currentView)
+                }
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun syncNavigationBarAppearance(win: Window? = window?.window) {
+    private fun syncNavigationBarAppearance(win: Window? = window?.window, force: Boolean = false) {
         val targetWindow = win ?: return
         try {
-            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
-            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-
+            val targetColorArgb: Int
+            val targetLightNavBars: Boolean
             if (preferencesState.isFloatingMode && !isCompactHardwareBarMode()) {
-                targetWindow.navigationBarColor = android.graphics.Color.TRANSPARENT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    targetWindow.isNavigationBarContrastEnforced = false
-                }
+                targetColorArgb = android.graphics.Color.TRANSPARENT
                 val isSystemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = !isSystemDark
+                targetLightNavBars = !isSystemDark
             } else {
                 val navBgColor = resolveNavigationBarColor()
-                targetWindow.navigationBarColor = navBgColor.toArgb()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    targetWindow.isNavigationBarContrastEnforced = false
-                }
-                val isDarkNavBg = ThemeColorUtils.isColorDark(navBgColor)
-                WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = !isDarkNavBg
+                targetColorArgb = navBgColor.toArgb()
+                targetLightNavBars = !ThemeColorUtils.isColorDark(navBgColor)
             }
+
+            val winHash = System.identityHashCode(targetWindow)
+            if (!force &&
+                winHash == lastAppliedNavWindowHash &&
+                lastAppliedNavBarColorArgb == targetColorArgb &&
+                lastAppliedLightNavBars == targetLightNavBars
+            ) {
+                return
+            }
+
+            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
+            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            targetWindow.navigationBarColor = targetColorArgb
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                targetWindow.isNavigationBarContrastEnforced = false
+            }
+            WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = targetLightNavBars
+
+            lastAppliedNavWindowHash = winHash
+            lastAppliedNavBarColorArgb = targetColorArgb
+            lastAppliedLightNavBars = targetLightNavBars
         } catch (_: Exception) {}
     }
 
@@ -684,7 +851,7 @@ class KiebordService : InputMethodService() {
         super.onConfigureWindow(win, false, isCandidatesOnly)
         lifecycleOwner.attachToView(win.decorView)
         updateWindowLayoutForFloating(preferencesState.isFloatingMode)
-        syncNavigationBarAppearance(win)
+        syncNavigationBarAppearance(win, force = true)
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -730,12 +897,25 @@ class KiebordService : InputMethodService() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(lifecycleOwner))
             lifecycleOwner.attachToView(this)
         }
+        inputComposeView = composeView
+        lastNavBarInsetOrientation = resources.configuration.orientation
 
-        ViewCompat.setOnApplyWindowInsetsListener(composeView) { _, insets ->
-            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            navBarInsetBottomPx = nav.bottom.coerceAtLeast(0)
+        ViewCompat.setOnApplyWindowInsetsListener(composeView) { view, insets ->
+            val bottomPx = resolveNavBarBottomInsetPx(insets)
+            val orientation = resources.configuration.orientation
+            if (bottomPx > 0 || isImeWindowVisible || view.isShown || orientation != lastNavBarInsetOrientation) {
+                navBarInsetBottomPx = bottomPx
+                lastNavBarInsetOrientation = orientation
+            }
             insets
         }
+        composeView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                ViewCompat.requestApplyInsets(v)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        })
 
         composeView.setContent {
             val compactHardwareMode = isCompactHardwareBarMode()
@@ -743,6 +923,7 @@ class KiebordService : InputMethodService() {
                 updateWindowLayoutForFloating(preferencesState.isFloatingMode)
                 syncNavigationBarAppearance()
                 window?.window?.decorView?.requestLayout()
+                requestInputWindowInsets(postFollowUp = true)
             }
             androidx.compose.runtime.LaunchedEffect(colorScheme) {
                 syncNavigationBarAppearance()
@@ -843,6 +1024,7 @@ class KiebordService : InputMethodService() {
                     onSpacebarTrackpadEnd = ::handleSpacebarTrackpadEnd,
                     suggestions = activeSuggestions,
                     suggestionBarMode = preferencesState.suggestionBarMode,
+                    animationsEnabled = preferencesState.animationsEnabled,
                     onCandidateSelect = ::handleCandidateSelect,
                     hasPersonalMapping = { word ->
                         personalDictionaryRepo.findByWord(word, resolvePersonalDictLanguage()) != null
@@ -867,6 +1049,25 @@ class KiebordService : InputMethodService() {
                         updateSuggestions()
                     },
                     onOpenClipboardSettings = ::openClipboardSettings,
+                    translatorInputText = { translatorSandbox?.shownText.orEmpty() },
+                    translatorInputCursor = { translatorSandbox?.shownCursor ?: 0 },
+                    onTranslatorCursorMove = { pos ->
+                        getTransliterationManager().reset()
+                        clearComposingState()
+                        translatorSandbox?.moveCursor(pos)
+                    },
+                    isTranslatorBlocked = { InputModeResolver.isPasswordField(currentEditorInfoState) },
+                    onTranslated = ::writeTranslationToRealField,
+                    onTranslatorActiveChange = ::setTranslatorActive,
+                    onTranslatorSourceLanguage = ::switchLayoutForLanguage,
+                    onOpenTranslatorSettings = ::openTranslatorSettings,
+                    translatorResetTick = translatorResetTick,
+                    clipboardEditActive = clipboardEditEntryId != null,
+                    onStartClipboardEdit = ::startClipboardEdit,
+                    onSaveClipboardEdit = { finishClipboardEdit(save = true) },
+                    onCancelClipboardEdit = { finishClipboardEdit(save = false) },
+                    onPasteImage = ::pasteClipImage,
+                    onRequestImageAccess = ::requestClipboardImageAccess,
                     lastDeletedBatch = lastDeletedBatchState,
                     onGestureCommit = ::handleGestureCommit,
                     onGestureLivePredict = ::predictLiveGestureCandidate,
@@ -1009,13 +1210,14 @@ class KiebordService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        isImeWindowVisible = true
         if (resetPanelsOnNextShow) {
             resetPanelsOnNextShow = false
             inputSessionId++
         }
         lifecycleOwner.onStart()
         syncNavigationBarAppearance()
-        window?.window?.decorView?.let { ViewCompat.requestApplyInsets(it) }
+        requestInputWindowInsets(postFollowUp = true)
         val info = currentEditorInfoState ?: currentInputEditorInfo
         if (!InputModeResolver.isPasswordField(info)) {
             clipboardManager.syncFromSystemClipboard(this)
@@ -1069,16 +1271,21 @@ class KiebordService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        isImeWindowVisible = false
+        clearLastEditorSessionSignature()
         stopVoiceTypingSession()
         finishComposing()
         lastDeletedBatchState = null
         resetPanelsOnNextShow = true
+        translatorResetTick++
+        closeTranslatorSandbox()
         super.onWindowHidden()
-        navBarInsetBottomPx = 0
+        serviceScope.launch(Dispatchers.IO) { LearnedWordsAutoBackup.backupIfDue(applicationContext) }
         lifecycleOwner.onStop()
     }
 
     override fun onFinishInput() {
+        clearLastEditorSessionSignature()
         stopVoiceTypingSession()
         finishComposing()
         symbolModeAutoReturn.reset()
@@ -1088,17 +1295,48 @@ class KiebordService : InputMethodService() {
         super.onFinishInput()
     }
 
+    private fun clearLastEditorSessionSignature() {
+        lastSessionPackageName = null
+        lastSessionFieldId = 0
+        lastSessionInputClass = -1
+        lastSessionIsPassword = false
+    }
+
+    private fun isSameEditorRestart(info: EditorInfo?, restarting: Boolean): Boolean {
+        if (!restarting || info == null || lastSessionInputClass == -1) return false
+        val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
+        val isPass = InputModeResolver.isPasswordField(info)
+        return info.packageName == lastSessionPackageName &&
+            info.fieldId == lastSessionFieldId &&
+            inputClass == lastSessionInputClass &&
+            isPass == lastSessionIsPassword
+    }
+
     private fun initializeInputSession(info: EditorInfo?, restarting: Boolean) {
         currentEditorInfoState = info
         lastDeletedBatchState = null
         val isPass = InputModeResolver.isPasswordField(info)
+        val inputType = info?.inputType ?: 0
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val numberLayout = PredefinedLayouts.resolveNumberLayout(inputClass, variation)
+
+        val sameEditorRestart = isSameEditorRestart(info, restarting)
+        lastSessionInitWasSameEditorRestart = sameEditorRestart
+        lastSessionPackageName = info?.packageName
+        lastSessionFieldId = info?.fieldId ?: 0
+        lastSessionInputClass = inputClass
+        lastSessionIsPassword = isPass
+
         if (PredefinedLayouts.isBornoEasy(activeLayout.id) && !isPass) {
             val before = currentInputConnection?.getTextBeforeCursor(10, 0)?.toString() ?: ""
             updateBornoEasyStateFromText(before)
         }
-        isSymbolsMode = false
-        returnNumberLayout = null
-        symbolModeAutoReturn.reset()
+        if (!sameEditorRestart) {
+            isSymbolsMode = false
+            returnNumberLayout = null
+            symbolModeAutoReturn.reset()
+        }
         if (!restarting) {
             shiftState = ShiftState.UNSHIFTED
             lastShiftTapTime = 0L
@@ -1121,22 +1359,21 @@ class KiebordService : InputMethodService() {
             primaryAlphaLayout = layoutRepo.getLayout(resolvedLayoutId)
         }
         ensureLayoutProcessorInitialized(primaryAlphaLayout)
-        val inputType = info?.inputType ?: 0
-        val inputClass = inputType and InputType.TYPE_MASK_CLASS
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        val numberLayout = PredefinedLayouts.resolveNumberLayout(inputClass, variation)
-        activeLayout = when {
-            numberLayout != null -> numberLayout
-            isPass && !isEnglishLayout(primaryAlphaLayout) -> {
-                val enLayout = layoutRepo.getLayout(KiebordPreferences.LAYOUT_EN_QWERTY)
-                ensureLayoutProcessorInitialized(enLayout)
-                enLayout
+        if (!sameEditorRestart) {
+            activeLayout = when {
+                numberLayout != null -> numberLayout
+                isPass && !isEnglishLayout(primaryAlphaLayout) -> {
+                    val enLayout = layoutRepo.getLayout(KiebordPreferences.LAYOUT_EN_QWERTY)
+                    ensureLayoutProcessorInitialized(enLayout)
+                    enLayout
+                }
+                else -> primaryAlphaLayout
             }
-            else -> primaryAlphaLayout
         }
-        if (!isPass) {
+        val isNumOrSym = PredefinedLayouts.isNumberLayout(activeLayout.id) || isSymbolsMode
+        if (!isPass && !isNumOrSym) {
             updateAutoCapitalizationState(currentInputConnection, info)
-        } else {
+        } else if (isPass) {
             shiftState = ShiftState.UNSHIFTED
         }
         getTransliterationManager().reset()
@@ -1158,7 +1395,7 @@ class KiebordService : InputMethodService() {
         selectionAnchor = null
         selectionCursor = null
         hardwareKeyProcessorInstance?.reset()
-        if (!isPass) {
+        if (!isPass && !isNumOrSym) {
             val recomposed = if (lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                 recomposeWordAtCursor(currentInputConnection, lastKnownSelStart, lastKnownSelEnd)
             } else {
@@ -1185,6 +1422,8 @@ class KiebordService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (translatorSandbox != null && !restarting) { translatorResetTick++; closeTranslatorSandbox() }
+        isImeWindowVisible = true
         if (!::voiceInputManager.isInitialized || !voiceInputManager.isListening) {
             voiceSessionTracker.reset()
         }
@@ -1203,11 +1442,14 @@ class KiebordService : InputMethodService() {
             lifecycleOwner.attachToView(decorView)
         }
         lifecycleOwner.onStart()
-        inputSessionId++
+        requestInputWindowInsets()
         if (!sessionInitializedInOnStartInput) {
             initializeInputSession(info, restarting)
         }
         sessionInitializedInOnStartInput = false
+        if (!lastSessionInitWasSameEditorRestart) {
+            inputSessionId++
+        }
     }
 
     override fun onUpdateSelection(
@@ -1221,6 +1463,7 @@ class KiebordService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         lastKnownSelStart = newSelStart
         lastKnownSelEnd = newSelEnd
+        if (translatorSandbox != null) return
         if ((::voiceInputManager.isInitialized && voiceInputManager.isListening) || isApplyingVoiceEdit) {
             return
         }
@@ -1442,6 +1685,11 @@ class KiebordService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isImeWindowVisible = false
+        inputComposeView = null
+        lastAppliedNavWindowHash = 0
+        lastAppliedNavBarColorArgb = null
+        lastAppliedLightNavBars = null
         try {
             userUnlockedReceiver?.let { unregisterReceiver(it) }
             userUnlockedReceiver = null
@@ -1565,6 +1813,30 @@ class KiebordService : InputMethodService() {
         }
     }
 
+    /** Which translator language a keyboard layout types in, e.g. "bn_borno" -> "bn". Null if unknown. */
+    private fun layoutLanguageCode(layoutId: String): String? {
+        val langField = runCatching { layoutRepo.getLayout(layoutId).language }.getOrDefault("").lowercase()
+        return com.codepotro.borno.feature.ime.translate.TranslatorLanguage.values().firstOrNull {
+            layoutId.lowercase().startsWith(it.code + "_") || langField == it.code ||
+                langField.startsWith(it.code + "-") || langField.startsWith(it.code + "_") ||
+                langField == it.englishName.lowercase()
+        }?.code
+    }
+
+    /**
+     * Used by the translator: moves to an enabled layout that types in [code]. If several are enabled, the one
+     * used most recently for that language wins. Does nothing when no such layout is enabled.
+     */
+    private fun switchLayoutForLanguage(code: String) {
+        val available = layoutRepo.getAvailableLayouts().map { it.id }.toSet()
+        val enabled = preferencesState.enabledLayoutIds.toList().filter { it in available || it == KiebordPreferences.LAYOUT_AR_ARABIC }
+        val candidates = enabled.filter { layoutLanguageCode(it) == code }
+        if (candidates.isEmpty()) return
+        if (primaryAlphaLayout.id in candidates) return
+        val last = runCatching { preferencesRepo.getRuntimePreferences().getString("last_layout_for_lang_$code", null) }.getOrNull()
+        switchToLayout(if (last != null && last in candidates) last else candidates.first())
+    }
+
     fun switchToLayout(layoutId: String) {
         finishComposing()
         returnNumberLayout = null
@@ -1584,6 +1856,7 @@ class KiebordService : InputMethodService() {
             preferencesRepo.getRuntimePreferences()
                 .edit()
                 .putString("last_active_layout_id", layoutId)
+                .apply { layoutLanguageCode(layoutId)?.let { putString("last_layout_for_lang_$it", layoutId) } }
                 .apply()
         } catch (_: Exception) {}
         serviceScope.launch {
@@ -1616,6 +1889,16 @@ class KiebordService : InputMethodService() {
             val intent = Intent(this, getMainActivityClass()).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("navigate_to", "themes")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {}
+    }
+
+    fun openTranslatorSettings() {
+        try {
+            val intent = Intent(this, getMainActivityClass()).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("navigate_to", "translator")
             }
             startActivity(intent)
         } catch (_: Exception) {}
@@ -1934,7 +2217,7 @@ class KiebordService : InputMethodService() {
                 }
                 val initialShiftState = shiftState
                 val text = key.textToCommit(effectiveShift)
-                symbolModeAutoReturn.onCharacterTyped(isSymbolsMode && activeLayout.isSymbolsLayout(), text)
+                symbolModeAutoReturn.onCharacterTyped(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id), text)
 
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
@@ -2178,6 +2461,7 @@ class KiebordService : InputMethodService() {
                 }
             }
             KeyType.DELETE -> {
+                clipboardManager.onDeleteKey()
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
                 val isDirect = isPass || InputModeResolver.isDirectCommit(editorInfo) || PredefinedLayouts.isNumberLayout(activeLayout.id)
@@ -2241,7 +2525,7 @@ class KiebordService : InputMethodService() {
                         } catch (_: Exception) {}
                     }
                     activeSuggestions = emptyList()
-                    symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+                    symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
                     return
                 }
 
@@ -2287,7 +2571,7 @@ class KiebordService : InputMethodService() {
                 val textBefore = ic.getTextBeforeCursor(16, 0)
                 val deleteLen = if (!textBefore.isNullOrEmpty()) EmojiSearchCatalog.getDeleteLengthBeforeCursor(textBefore) else 1
                 val deleted = ic.deleteSurroundingText(deleteLen, 0)
-                symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+                symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
                 if (deleted && lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                     lastKnownSelStart = (lastKnownSelStart - deleteLen).coerceAtLeast(0)
                     lastKnownSelEnd = lastKnownSelStart
@@ -2361,7 +2645,7 @@ class KiebordService : InputMethodService() {
             }
             KeyType.SPACE -> {
                 val shouldExitSymbolsOnSpace = symbolModeAutoReturn.shouldReturnToAlphaOnSpace(
-                    isSymbolsMode && activeLayout.isSymbolsLayout()
+                    isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id)
                 )
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
@@ -2467,7 +2751,7 @@ class KiebordService : InputMethodService() {
                             !isPunctuationChar(textBefore[textBefore.length - 2])
                         ) {
                             ic.deleteSurroundingText(1, 0)
-                            val puncToInsert = if (isBanglaLayout(activeLayout)) "। " else ". "
+                            val puncToInsert = if (isBanglaLayout(activeLayout) && !isTypingEnglishInBorno()) "। " else ". "
                             ic.commitText(puncToInsert, 1)
                             if (shouldAutoCapitalize() && shiftState == ShiftState.UNSHIFTED) {
                                 shiftState = ShiftState.ONE_SHOT
@@ -2811,7 +3095,7 @@ class KiebordService : InputMethodService() {
                 isNumberLayout = isNumLayout,
                 isDirectCommit = isPass || isNumLayout || InputModeResolver.isDirectCommit(editorInfo)
             )
-            symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+            symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
             if (deletedCount > 0 && lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                 lastKnownSelStart = (lastKnownSelStart - deletedCount).coerceAtLeast(0)
                 lastKnownSelEnd = lastKnownSelStart
@@ -2951,7 +3235,9 @@ class KiebordService : InputMethodService() {
         return true
     }
 
-    private fun commitCharacterWithPunctuationHandling(ic: InputConnection, text: String) {
+    private fun commitCharacterWithPunctuationHandling(ic: InputConnection, typed: String) {
+        // While typing English in Borno+, the Bangla full stop becomes "."
+        val text = if (typed == "।" && isTypingEnglishInBorno()) "." else typed
         val inUrlOrCode = isUrlOrCodeField()
         val isAutoPunc = isAutoSpacePunctuation(text)
 
@@ -3589,7 +3875,7 @@ class KiebordService : InputMethodService() {
                 lastGestureCommittedWord = ""
                 val sysClip = (getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
                     ?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-                val textToPaste = sysClip ?: clipboardManager.clips.firstOrNull()?.text
+                val textToPaste = sysClip ?: clipboardManager.clips.firstOrNull { !it.isImage }?.text
                 if (!textToPaste.isNullOrEmpty()) {
                     ic.commitText(textToPaste, 1)
                     finishComposing()
@@ -3763,6 +4049,53 @@ class KiebordService : InputMethodService() {
         return lastToken(textToProcess)
     }
 
+    private fun requestClipboardImageAccess() {
+        try {
+            startActivity(
+                Intent(this, com.codepotro.borno.feature.ime.clipboard.ClipboardPermissionActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun pasteClipImage(entry: com.codepotro.borno.feature.ime.clipboard.ClipboardEntry) {
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo ?: return
+        val file = clipboardManager.imageFile(entry)
+        if (file == null || !file.exists()) {
+            android.widget.Toast.makeText(this, "Screenshot not found", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val mime = clipboardManager.imageMime(entry)
+        val supported = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info)
+            .any { android.content.ClipDescription.compareMimeTypes(mime, it) }
+        if (!supported) {
+            android.widget.Toast.makeText(this, "This app does not accept images from the keyboard", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val flags = if (Build.VERSION.SDK_INT >= 25) {
+                androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+            } else {
+                grantUriPermission(info.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                0
+            }
+            val content = androidx.core.view.inputmethod.InputContentInfoCompat(
+                uri,
+                android.content.ClipDescription("screenshot", arrayOf(mime)),
+                null
+            )
+            val ok = androidx.core.view.inputmethod.InputConnectionCompat.commitContent(ic, info, content, flags, null)
+            if (!ok) {
+                android.widget.Toast.makeText(this, "Could not paste the screenshot", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "Could not paste the screenshot", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun handleCandidateSelect(candidate: SuggestionCandidate) {
         performKeyFeedback()
         lastDeletedBatchState = null
@@ -3830,12 +4163,19 @@ class KiebordService : InputMethodService() {
             return
         }
 
-        if (canLearnFromCurrentEditor() && preferencesState.learnedWordsEnabled && candidateText.length >= UserDictionaryRepository.MIN_LEARN_LENGTH) {
+        if (canLearnFromCurrentEditor() && preferencesState.learnedWordsEnabled &&
+            !(isBornoFamilyLayout(activeLayout.id) && candidate.isEnglishCandidate) &&
+            candidateText.length >= UserDictionaryRepository.MIN_LEARN_LENGTH
+        ) {
             val prevWord = getPrecedingWord(excludeComposing = true)
             userDictionaryRepo.recordWord(candidateText, prevWord)
         }
         val translitMgr = getTransliterationManager()
+        if (isMultilingualActive() && translitMgr.isComposing) {
+            multilingualState.onSuggestionPicked(candidateText, candidate.isEnglishCandidate)
+        }
         if (canLearnFromCurrentEditor() &&
+            !candidate.isEnglishCandidate &&
             preferencesState.bornoRememberSuggestionChoice &&
             activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO &&
             translitMgr.isComposing
@@ -3911,7 +4251,7 @@ class KiebordService : InputMethodService() {
     private fun isQwertyBasedLayout(layoutId: String): Boolean {
         val layout = if (layoutId == activeLayout.id) activeLayout else layoutRepo.getCachedLayout(layoutId)
         return layout?.isQwertyBased()
-            ?: (layoutId == "en_qwerty" || layoutId == "bn_borno" || layoutId == "bn_avro")
+            ?: (layoutId == "en_qwerty" || layoutId == "bn_borno" || layoutId == "bn_borno_phonetic" || layoutId == "bn_avro")
     }
 
     internal fun formatSuggestionCandidateCase(
@@ -3964,7 +4304,7 @@ class KiebordService : InputMethodService() {
         val isEnglish = isEnglishLayout()
         return candidates.filter { cand ->
             val text = cand.text
-            if (cand.isLearned) {
+            if (cand.isLearned || cand.isEnglishCandidate) {
                 true
             } else if (cand.rawInput != null && cand.text == cand.rawInput) {
                 true
@@ -4132,12 +4472,90 @@ class KiebordService : InputMethodService() {
             val translitMgr = getTransliterationManager()
             if (translitMgr.isComposing) {
                 val raw = translitMgr.currentRawInput
-                val translit = translitMgr.currentTransliteration
-                val primaryWord = if (translit.isNotEmpty() && !containsLatinText(translit)) {
-                    translit
-                } else ""
+                val typingEnglish = isTypingEnglishInBorno()
+                val translit = if (typingEnglish) {
+                    (translitMgr as? GenericTransliterationManager)?.transliterationFor(raw).orEmpty()
+                } else translitMgr.currentTransliteration
+
+                // Borno+ has the extra word lists and corrections. The original বর্ণ ফোনেটিক only joins in the
+                // English/Bangla suggestion style while Multilingual Typing is on.
+                val isBornoPlus = activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+                val isBornoLayout = isBornoPlus ||
+                    (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC && preferencesState.multilingualTyping)
+                // Prefer curated whole-word Borno+ pronunciation mappings over the
+                // engine's single live transliteration when a key has an explicit
+                // candidate order (e.g. release, ekoi, tintai, ri).
+                val primaryWord = if (isBornoPlus) {
+                    BornoLexicon.primary(raw)?.takeIf { !containsLatinText(it) }
+                        ?: translit.takeIf { it.isNotEmpty() && !containsLatinText(it) }.orEmpty()
+                } else {
+                    translit.takeIf { it.isNotEmpty() && !containsLatinText(it) }.orEmpty()
+                }
 
                 val list = mutableListOf<SuggestionCandidate>()
+                val rememberedChoice = if (
+                    isBornoPlus && preferencesState.bornoRememberSuggestionChoice
+                ) bornoSuggestionChoiceRepo.getChoice(raw) else null
+                val isBornoRememberedChoice = !rememberedChoice.isNullOrEmpty()
+
+                // Keep the raw English spelling pinned at the far left, but never
+                // make it the default candidate or learn it as a Bengali word.
+                // Multilingual typing needs it: picking it is how English is chosen.
+                if (isBornoLayout && raw.isNotBlank() &&
+                    (preferencesState.bengaliShowRawInputCandidate || preferencesState.multilingualTyping)
+                ) {
+                    list.add(
+                        SuggestionCandidate(
+                            text = raw,
+                            isPrimary = typingEnglish,
+                            rawInput = raw,
+                            isEnglishCandidate = isBornoLayout
+                        )
+                    )
+                }
+
+                // The live transliteration is the default Bengali candidate. It stays
+                // highlighted even though the raw English spelling is shown before it.
+                if (isBornoLayout && primaryWord.isNotEmpty()) {
+                    list.add(
+                        SuggestionCandidate(
+                            text = primaryWord,
+                            isPrimary = !typingEnglish,
+                            rawInput = raw,
+                            isLearned = isBornoRememberedChoice
+                        )
+                    )
+                }
+
+                // Keep curated aliases and all supplied dictionary alternatives after
+                // the default Bengali word, without moving the English spelling away.
+                val curatedAlias = if (isBornoPlus && preferencesState.phoneticAutoCorrect) {
+                    PhoneticAutoCorrect.lookupBornoAlias(raw)
+                } else null
+                if (!curatedAlias.isNullOrEmpty() && list.none { it.text == curatedAlias }) {
+                    list.add(
+                        SuggestionCandidate(
+                            text = curatedAlias,
+                            isPrimary = false,
+                            rawInput = raw,
+                            isLearned = false
+                        )
+                    )
+                }
+
+                val dictionaryMatches = if (isBornoPlus) BornoLexicon.lookup(raw) else emptyList()
+                for (word in dictionaryMatches) {
+                    if (list.none { it.text == word }) {
+                        list.add(
+                            SuggestionCandidate(
+                                text = word,
+                                isPrimary = false,
+                                rawInput = raw,
+                                isLearned = word == rememberedChoice || userDictionaryRepo.isLearned(word)
+                            )
+                        )
+                    }
+                }
 
                 val personalShortcuts = if (raw.isNotBlank()) {
                     personalDictionaryRepo.getShortcutMatches(raw, "bn")
@@ -4146,29 +4564,22 @@ class KiebordService : InputMethodService() {
                 if (personalShortcuts.isNotEmpty()) {
                     for (entry in personalShortcuts) {
                         if (list.none { it.text == entry.word }) {
-                            list.add(SuggestionCandidate(text = entry.word, isPrimary = list.isEmpty(), rawInput = raw, isLearned = true))
+                            list.add(SuggestionCandidate(text = entry.word, isPrimary = list.none { it.isPrimary }, rawInput = raw, isLearned = true))
                         }
                     }
-                    if (list.none { it.text == raw }) {
+                    if (!isBornoLayout && list.none { it.text == raw }) {
                         list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                     }
-                } else {
-                    if (preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
-                        list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
-                    }
+                } else if (!isBornoLayout && preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
+                    list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
                 }
 
-                val isBornoRememberedChoice = preferencesState.bornoRememberSuggestionChoice &&
-                        activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO &&
-                        bornoSuggestionChoiceRepo.hasChoice(raw)
-
-                if (primaryWord.isNotEmpty() && list.none { it.text == primaryWord }) {
+                if (!isBornoLayout && primaryWord.isNotEmpty() && list.none { it.text == primaryWord }) {
                     list.add(
                         SuggestionCandidate(
                             text = primaryWord,
                             isPrimary = list.none { it.isPrimary },
-                            rawInput = raw,
-                            isLearned = isBornoRememberedChoice
+                            rawInput = raw
                         )
                     )
                 }
@@ -4183,13 +4594,13 @@ class KiebordService : InputMethodService() {
                 val personalPrefixes = (if (raw.isNotBlank()) personalDictionaryRepo.getPrefixMatches(raw, "bn", 3) else emptyList()) +
                         (if (primaryWord.isNotEmpty()) personalDictionaryRepo.getPrefixMatches(primaryWord, "bn", 3) else emptyList())
                 for (entry in personalPrefixes) {
-                    if (list.size < 12 && list.none { it.text == entry.word }) {
+                    if (list.size < 16 && list.none { it.text == entry.word }) {
                         list.add(SuggestionCandidate(text = entry.word, isPrimary = false, isLearned = true))
                     }
                 }
 
                 // 2b. If phonetic auto-correct modified the word, offer literal uncorrected transliteration as alternative candidate
-                if (preferencesState.phoneticAutoCorrect && (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO || activeLayout.id == KiebordPreferences.LAYOUT_BN_AVRO)) {
+                if (preferencesState.phoneticAutoCorrect && (isBornoFamilyLayout(activeLayout.id) || activeLayout.id == KiebordPreferences.LAYOUT_BN_AVRO)) {
                     val literalTranslit = if (NativeEngine.isAvailable()) {
                         NativeEngine.transliterate(activeLayout.id, raw)
                     } else raw
@@ -4198,7 +4609,7 @@ class KiebordService : InputMethodService() {
                     }
                 }
 
-                val phoneticAlts = if (raw.isNotBlank() && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
+                val phoneticAlts = if (raw.isNotBlank() && isBornoFamilyLayout(activeLayout.id)) {
                     NativeEngine.queryTransliterationAlternatives(activeLayout.id, raw)
                         .filter { it.isNotEmpty() && it != primaryWord && !containsLatinText(it) }
                 } else emptyList()
@@ -4226,7 +4637,7 @@ class KiebordService : InputMethodService() {
                     }
 
                     for (w in learnedCandidates.distinct()) {
-                        if (w != primaryWord && list.size < 12 && list.none { it.text == w }) {
+                        if (w != primaryWord && list.size < 16 && list.none { it.text == w }) {
                             list.add(SuggestionCandidate(text = w, isPrimary = false))
                         }
                     }
@@ -4237,26 +4648,44 @@ class KiebordService : InputMethodService() {
                         raw.contains("oi", ignoreCase = true) ||
                         (raw.contains("ri") && !raw.contains("rri"))
                 for ((idx, alt) in phoneticAlts.withIndex()) {
-                    if (list.size < 12 && list.none { it.text == alt }) {
+                    if (list.size < 16 && list.none { it.text == alt }) {
                         val isLearned = userDictionaryRepo.isLearned(alt)
                         val isDirectComplexKarAlt = hasComplexKarLower && idx == 0
-                        val isDictWord = isLearned || isDirectComplexKarAlt || NativeEngine.isDictionaryWord(alt, "bn")
-                        if (isDictWord) {
-                            list.add(SuggestionCandidate(text = alt, isPrimary = false))
+                        // Keep whole-word phonetic alternatives even when absent from the dictionary.
+                        if (alt.isNotBlank()) {
+                            list.add(SuggestionCandidate(text = alt, isPrimary = false, isLearned = isLearned))
                         }
                     }
                 }
 
+                // Short English words (for example "a", "i", "be", "to") overlap
+                // with ordinary Banglish input. Keep their pronunciation available,
+                // but below the native phonetic candidates rather than overriding them.
+                if (isBornoPlus && raw.length < 3) {
+                    val shortEnglishPronunciation = BornoLexicon.englishPronunciation(raw)
+                    if (!shortEnglishPronunciation.isNullOrEmpty() &&
+                        list.size < 16 && list.none { it.text == shortEnglishPronunciation }
+                    ) {
+                        list.add(
+                            SuggestionCandidate(
+                                text = shortEnglishPronunciation,
+                                isPrimary = list.none { it.isPrimary },
+                                rawInput = raw
+                            )
+                        )
+                    }
+                }
+
                 // 5. Dictionary completions from bn.dict matching primary transliteration prefix
-                if (primaryWord.isNotEmpty() && list.size < 12) {
-                    val dictMatches = if (preferencesState.bengaliSmartPhonetic && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO) {
-                        NativeEngine.querySuggestions(primaryWord, activeLayout.id, 12)
+                if (primaryWord.isNotEmpty() && list.size < 16) {
+                    val dictMatches = if (preferencesState.bengaliSmartPhonetic && isBornoFamilyLayout(activeLayout.id)) {
+                        NativeEngine.querySuggestions(primaryWord, activeLayout.id, 16)
                     } else {
-                        NativeEngine.querySuggestions(primaryWord, "bn_exact", 12)
+                        NativeEngine.querySuggestions(primaryWord, "bn_exact", 16)
                     }.filter { it != primaryWord && !containsLatinText(it) }
 
                     for (match in dictMatches) {
-                        if (list.size < 12 && list.none { it.text == match }) {
+                        if (list.size < 16 && list.none { it.text == match }) {
                             list.add(SuggestionCandidate(text = match, isPrimary = false))
                         }
                     }
