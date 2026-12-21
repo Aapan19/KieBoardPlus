@@ -6,7 +6,19 @@ on:
       - main
       - feature/borno-plus-cloud-debug-build
       - feature/borno-plus-phonetic-candidates
-      - feature/live-translator-foundation
+      - feature/word-backup
+      - feature/bergamot
+      - feature/borno-phonetic-layout
+      - feature/clipboard-edit
+      - chore/licenses-bergamot
+      - feature/logo-notext
+      - feature/engine-label-toggle
+      - feature/smooth-animations
+      - feature/upstream-sync
+      - feature/kieboard-plus-sync
+      - feature/clipboard-plus
+      - feature/translator
+      - feature/size-reduction
   workflow_dispatch:
 
 permissions:
@@ -58,13 +70,16 @@ jobs:
           ./gradlew :feature:ime:testDebugUnitTest
           --tests "com.codepotro.borno.feature.ime.translit.BornoLexiconTest"
           --tests "com.codepotro.borno.feature.ime.translit.PhoneticAutoCorrectTest"
-          --tests "com.codepotro.borno.feature.ime.translator.TranslationLanguageCatalogTest"
+          --tests "com.codepotro.borno.feature.ime.translit.MultilingualStateTest"
+          --tests "com.codepotro.borno.feature.ime.clipboard.SandboxedClipboardManagerTest"
           --no-daemon
 
       - name: Run keyboard preference default tests
         run: >-
           ./gradlew :core:data:testDebugUnitTest
           --tests "com.codepotro.borno.data.prefs.KiebordPreferencesTest"
+          --tests "com.codepotro.borno.data.dictionary.LearnedWordsBackupTest"
+          --tests "com.codepotro.borno.data.dictionary.BornoSuggestionChoiceRepositoryTest"
           --no-daemon
 
       - name: Build Debug APK
@@ -72,13 +87,10 @@ jobs:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: List generated APKs
-        run: find app/build/outputs/apk/debug -maxdepth 2 -type f -name "*.apk" -printf "%p %k KB\\n"
-
-      - name: Upload ABI-split Debug APKs
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: KieBoardPlus-debug-apks
-          path: app/build/outputs/apk/debug/**/*.apk
+          name: Kiebord-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

@@ -28,6 +28,8 @@ open class GenericTransliterationManager(
     var isAutoCorrectEnabled: Boolean = true
 ) : TransliterationManager {
     var suggestionChoiceProvider: ((raw: String) -> String?)? = null
+    /** When this returns true the typed English letters are kept as they are. */
+    var keepRawProvider: (() -> Boolean)? = null
     protected val buffer = StringBuilder()
     private var cachedTransliteration: String = ""
     private var isTransliterationDirty: Boolean = false
@@ -36,12 +38,16 @@ open class GenericTransliterationManager(
         get() = buffer.isNotEmpty()
 
     val isAutoCorrected: Boolean
-        get() = isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_avro") &&
+        get() = isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_borno_phonetic" || layoutId == "bn_avro") &&
                 buffer.isNotEmpty() &&
                 (PhoneticAutoCorrect.lookup(buffer.toString()) != null ||
                         (layoutId == "bn_borno" && PhoneticAutoCorrect.lookupBornoAlias(buffer.toString()) != null))
 
-    protected fun resolveTransliteration(raw: String): String {
+    protected fun resolveTransliteration(raw: String): String =
+        if (keepRawProvider?.invoke() == true) raw else transliterationFor(raw)
+
+    /** The Bengali result for [raw], even while raw English is being kept. */
+    fun transliterationFor(raw: String): String {
         if (raw.isEmpty()) return ""
         val customChoice = suggestionChoiceProvider?.invoke(raw)
         if (!customChoice.isNullOrEmpty()) {
@@ -58,7 +64,7 @@ open class GenericTransliterationManager(
             BornoLexicon.primary(raw)?.let { return it }
         }
         if (!NativeEngine.isAvailable()) return raw
-        val target = if (isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_avro")) {
+        val target = if (isAutoCorrectEnabled && (layoutId == "bn_borno" || layoutId == "bn_borno_phonetic" || layoutId == "bn_avro")) {
             PhoneticAutoCorrect.lookup(raw) ?: raw
         } else {
             raw
@@ -255,7 +261,7 @@ object TransliterationManagerFactory {
             phoneticLayoutCache[layoutId] = res
             res
         } else {
-            layoutId == "bn_borno" || layoutId == "bn_avro"
+            layoutId == "bn_borno" || layoutId == "bn_borno_phonetic" || layoutId == "bn_avro"
         }
     }
 

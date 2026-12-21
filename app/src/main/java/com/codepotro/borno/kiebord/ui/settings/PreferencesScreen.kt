@@ -39,10 +39,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.data.prefs.KiebordPreferences
 import com.codepotro.borno.feature.ime.hardware.HardwareKeyboardDetector
+import kotlin.math.roundToInt
 
 @Composable
 fun PreferencesScreen(
     preferences: KiebordPreferences,
+    onUpdateMultilingualTyping: (Boolean) -> Unit = {},
+    onUpdateAnimations: (Boolean) -> Unit = {},
     onUpdateVibrate: (Boolean) -> Unit,
     onUpdateVibrationType: (String) -> Unit = {},
     onUpdateVibrationStrength: (Int) -> Unit,
@@ -78,6 +81,30 @@ fun PreferencesScreen(
             .verticalScroll(scrollState)
             .padding(bottom = 32.dp)
     ) {
+        SettingsCategoryHeader(title = "Multilingual Typing")
+
+        SettingsGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+            SettingsToggleItem(
+                title = "Multilingual Typing (Borno+ & বর্ণ ফোনেটিক)",
+                subtitle = "Pick the English or Bangla suggestion to keep typing in that language",
+                checked = preferences.multilingualTyping,
+                position = GroupPosition.ALONE,
+                onCheckedChange = onUpdateMultilingualTyping
+            )
+        }
+
+        SettingsCategoryHeader(title = "Animations")
+
+        SettingsGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+            SettingsToggleItem(
+                title = "Smooth Animations",
+                subtitle = "Quick, light transitions in settings and the suggestion bar",
+                checked = preferences.animationsEnabled,
+                position = GroupPosition.ALONE,
+                onCheckedChange = onUpdateAnimations
+            )
+        }
+
         SettingsCategoryHeader(title = "Haptic & Acoustic Feedback")
 
         SettingsGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -283,10 +310,15 @@ fun PreferencesScreen(
                 subtitle = "Hold duration required to trigger more-keys and symbols",
                 value = delayMs.toFloat(),
                 valueRange = 100f..600f,
-                steps = 9,
+                steps = 0,
                 valueLabel = delayLabel,
                 position = GroupPosition.TOP,
-                onValueChange = { onUpdateLongPressDelay(it.toInt()) }
+                onValueChange = {
+                    val next = it.roundToInt().coerceIn(100, 600)
+                    if (next != delayMs) {
+                        onUpdateLongPressDelay(next)
+                    }
+                }
             )
 
             SettingsToggleItem(

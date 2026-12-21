@@ -102,7 +102,6 @@ data class ThemeDesignerState(
     val moreKeysBackground: Color = Color(0xFF38383F),
 
     // Underlying preserved assets (supported in .bornotheme packages, not exposed as UI settings)
-    val fontPath: String? = null,
     val icons: com.codepotro.borno.theme.ThemeIconsSpec = com.codepotro.borno.theme.ThemeIconsSpec()
 ) {
 
@@ -246,9 +245,6 @@ data class ThemeDesignerState(
     fun resetPerKeySection(): ThemeDesignerState =
         copy(perKeyOverrides = emptyMap())
 
-    fun resetTypographySection(): ThemeDesignerState =
-        copy(fontPath = null)
-
     fun toSpec(): KeyboardThemeSpec {
         val hex = ThemeColorUtils::colorToHex
 
@@ -358,7 +354,6 @@ data class ThemeDesignerState(
             guidelineColor = hex(accentColor),
             flatKeyLabelColor = hex(flatKeyForeground),
             activeOptionHighlightColor = hex(activeOptionHighlightColor),
-            fontPath = fontPath,
             icons = icons,
             perKeyOverrides = serializedOverrides
         )
@@ -519,7 +514,6 @@ data class ThemeDesignerState(
                 suggestionBackground = c(spec.suggestionBackground?.solidColor, base.suggestionBackground),
                 suggestionForeground = c(spec.suggestionForeground, base.suggestionForeground),
                 moreKeysBackground = c(spec.moreKeysBackground, base.moreKeysBackground),
-                fontPath = spec.fontPath,
                 icons = spec.icons
             )
         }
@@ -553,7 +547,6 @@ object ThemeStudioPresets {
                 ThemeDesignerState.defaultDark(s.id).copy(
                     name = s.name,
                     perKeyOverrides = s.perKeyOverrides,
-                    fontPath = s.fontPath,
                     icons = s.icons
                 )
             }
@@ -569,7 +562,6 @@ object ThemeStudioPresets {
                 ThemeDesignerState.defaultLight(s.id).copy(
                     name = s.name,
                     perKeyOverrides = s.perKeyOverrides,
-                    fontPath = s.fontPath,
                     icons = s.icons
                 )
             }

@@ -28,7 +28,6 @@ data class KeyboardColorScheme(
     val keyPressedForeground: Color = Color.Unspecified,
     val flatKeyForeground: Color = Color.Unspecified,
     val activeOptionHighlightColor: Color = Color.Unspecified,
-    val fontPath: String? = null,
     val themeSpec: KeyboardThemeSpec? = null,
     val modifierKeyForeground: Color = Color.Unspecified,
     val modifierKeyBackground: Color = Color.Unspecified,
@@ -48,19 +47,6 @@ data class KeyboardColorScheme(
             return if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
         }
 
-    val effectiveFontFamily: androidx.compose.ui.text.font.FontFamily?
-        get() {
-            val path = fontPath ?: themeSpec?.fontPath ?: return null
-            return try {
-                val file = java.io.File(path)
-                if (file.exists() && file.isFile && file.canRead()) {
-                    val typeface = android.graphics.Typeface.createFromFile(file)
-                    if (typeface != null) androidx.compose.ui.text.font.FontFamily(typeface) else null
-                } else null
-            } catch (_: Throwable) {
-                null
-            }
-        }
     fun resolveKeycapVisual(
         rowIndex: Int = 0,
         keyIndex: Int = 0,
@@ -69,12 +55,15 @@ data class KeyboardColorScheme(
         showKeyBorders: Boolean = true,
         showKeyShadows: Boolean = true,
         size: Size = Size.Zero,
-        scaleFactor: Float = 1.0f
+        scaleFactor: Float = 1.0f,
+        rowRole: Int = PerKeyRowRole.NONE,
+        charKeyIndex: Int = keyIndex
     ): ResolvedKeyVisual {
         val spec = themeSpec
         if (spec != null) {
-            val style = spec.resolveKeycapStyle(rowIndex, keyIndex, key)
-            val explicitOverride = spec.resolvePerKeyOverride(rowIndex, keyIndex, key)
+            val baseStyle = spec.baseKeycapStyle(key)
+            val explicitOverride = spec.resolvePerKeyOverride(rowIndex, keyIndex, key, rowRole, charKeyIndex)
+            val style = if (explicitOverride != null) baseStyle.merge(explicitOverride) else baseStyle
             val bgHex = if (isPressed) (style.pressedBackground ?: style.background) else style.background
             val fgHex = if (isPressed) (style.pressedForeground ?: style.foreground) else style.foreground
 
@@ -197,7 +186,6 @@ data class KeyboardColorScheme(
                 shadowElevationDp = shadowElevation,
                 cornerRadiusDp = cornerRadius,
                 isPill = isPill,
-                skin = style.skin,
                 alpha = style.alpha
             )
         }
@@ -259,7 +247,6 @@ data class KeyboardColorScheme(
             shadowElevationDp = shadowElevation,
             cornerRadiusDp = null,
             isPill = isPillShape,
-            skin = null,
             alpha = 1.0f
         )
     }
@@ -435,6 +422,114 @@ val KeyboardColorScheme.effectiveToolbarForeground: Color
         } else {
             fgCandidate
         }
+    }
+
+val KeyboardColorScheme.effectivePanelForeground: Color
+    get() {
+        val isDarkTheme = themeSpec?.isDark ?: ThemeColorUtils.isColorDark(containerBackground)
+        val hasDarkContainerWithLightKeys = isDarkTheme &&
+            keyBackground != Color.Unspecified &&
+            !ThemeColorUtils.isColorDark(keyBackground)
+        val preferredFg = if (hasDarkContainerWithLightKeys) {
+            effectiveToolbarForeground
+        } else {
+            keyForeground
+        }
+        return ThemeColorUtils.ensureContrast(
+            foreground = preferredFg,
+            background = containerBackground,
+            minContrast = 3.5f
+        )
+    }
+
+val KeyboardColorScheme.effectiveToolbarChipBackground: Color
+    get() {
+        val isDarkTheme = themeSpec?.isDark ?: ThemeColorUtils.isColorDark(containerBackground)
+        val hasDarkFunctionalKey = actionKeyBackground != Color.Unspecified &&
+            actionKeyBackground.alpha >= 0.85f &&
+            ThemeColorUtils.isColorDark(actionKeyBackground)
+
+        if (isDarkTheme) {
+            if (keyBackground != Color.Unspecified &&
+                (keyBackground.alpha < 0.85f || ThemeColorUtils.isColorDark(keyBackground))
+            ) {
+                return keyBackground
+            }
+            if (hasDarkFunctionalKey) {
+                return actionKeyBackground
+            }
+            if (moreKeysBackground != Color.Unspecified &&
+                moreKeysBackground.alpha >= 0.85f &&
+                ThemeColorUtils.isColorDark(moreKeysBackground) &&
+                moreKeysBackground != containerBackground
+            ) {
+                return moreKeysBackground
+            }
+            val rawToolbar = effectiveToolbarBackground
+            val darkBase = when {
+                rawToolbar != Color.Unspecified && rawToolbar.alpha >= 0.85f && ThemeColorUtils.isColorDark(rawToolbar) -> rawToolbar
+                containerBackground != Color.Unspecified && containerBackground.alpha >= 0.85f && ThemeColorUtils.isColorDark(containerBackground) -> containerBackground
+                else -> Color(0xFF1F222A)
+            }
+            val liftFraction = 0.14f
+            return Color(
+                red = darkBase.red + (1f - darkBase.red) * liftFraction,
+                green = darkBase.green + (1f - darkBase.green) * liftFraction,
+                blue = darkBase.blue + (1f - darkBase.blue) * liftFraction,
+                alpha = 1f
+            )
+        }
+
+        if (hasDarkFunctionalKey &&
+            keyBackground != Color.Unspecified &&
+            ThemeColorUtils.calculateLuminance(keyBackground) > 0.72f
+        ) {
+            return actionKeyBackground
+        }
+        return keyBackground
+    }
+
+val KeyboardColorScheme.effectiveToolbarChipForeground: Color
+    get() {
+        val chipBg = effectiveToolbarChipBackground
+        val contrastBg = if (chipBg == Color.Unspecified || chipBg.alpha < 0.85f) {
+            val compositeBase = if (containerBackground != Color.Unspecified && containerBackground.alpha >= 0.85f) {
+                containerBackground
+            } else {
+                effectiveToolbarBackground
+            }
+            if (chipBg != Color.Unspecified && compositeBase != Color.Unspecified) {
+                val a = chipBg.alpha.coerceIn(0f, 1f)
+                Color(
+                    red = chipBg.red * a + compositeBase.red * (1f - a),
+                    green = chipBg.green * a + compositeBase.green * (1f - a),
+                    blue = chipBg.blue * a + compositeBase.blue * (1f - a),
+                    alpha = 1f
+                )
+            } else {
+                compositeBase
+            }
+        } else {
+            chipBg
+        }
+
+        val preferredFg = when {
+            chipBg == actionKeyBackground && actionKeyBackground != keyBackground -> {
+                val funcFgHex = themeSpec?.functionalKey?.foreground
+                if (!funcFgHex.isNullOrBlank()) {
+                    ThemeColorUtils.parseHexColor(funcFgHex, effectiveToolbarForeground)
+                } else {
+                    effectiveToolbarForeground
+                }
+            }
+            chipBg != keyBackground -> effectiveToolbarForeground
+            else -> keyForeground
+        }
+        return ThemeColorUtils.ensureContrast(
+            foreground = preferredFg,
+            background = contrastBg,
+            minContrast = 4.5f
+        )
     }
 
 val KeyboardColorScheme.effectiveMoreKeysBackground: Color

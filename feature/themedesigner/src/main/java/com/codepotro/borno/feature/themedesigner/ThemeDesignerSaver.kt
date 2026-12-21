@@ -1,4 +1,4 @@
-﻿package com.codepotro.borno.feature.themedesigner
+package com.codepotro.borno.feature.themedesigner
 
 import android.content.Context
 import android.net.Uri
@@ -31,8 +31,6 @@ internal class ThemeDesignerSaver(private val context: Context) {
         val ext = context.contentResolver.getType(uri)?.substringAfterLast('/')?.let {
             when (it) {
                 "jpeg" -> "jpg"
-                "x-font-ttf", "font-sfnt", "ttf" -> "ttf"
-                "x-font-otf", "otf" -> "otf"
                 "png", "webp", "jpg" -> it
                 else -> null
             }
@@ -49,12 +47,11 @@ internal class ThemeDesignerSaver(private val context: Context) {
 
     /**
      * Saves the theme. Color/gradient-only themes are stored as a single `.bornotheme` JSON file;
-     * themes with a wallpaper or bundled font/icons are stored as an unpacked package folder (`theme.json` + assets).
+     * themes with a wallpaper or bundled icons are stored as an unpacked package folder (`theme.json` + assets).
      */
     fun save(state: ThemeDesignerState, isEditing: Boolean): Result<String> = runCatching {
         val spec = state.toSpec()
         val bgImage = spec.background.image?.imagePath?.let(::File)?.takeIf { it.exists() }
-        val font = spec.fontPath?.let(::File)?.takeIf { it.exists() }
         val hasLocalIcons = listOfNotNull(
             spec.icons.shift,
             spec.icons.shiftOneShot,
@@ -69,9 +66,9 @@ internal class ThemeDesignerSaver(private val context: Context) {
             spec.icons.moreKeys
         ).any { File(it).exists() }
 
-        if (bgImage == null && font == null && !hasLocalIcons) {
+        if (bgImage == null && !hasLocalIcons) {
             if (isEditing) repo.deleteCustomTheme(spec.id)
-            repo.importRichTheme(spec.copy(fontPath = null)).id
+            repo.importRichTheme(spec).id
         } else {
             // Stage the package first (assets may currently live inside the theme's own folder,
             // which gets replaced on save).
@@ -88,13 +85,6 @@ internal class ThemeDesignerSaver(private val context: Context) {
                         image = packaged.background.image?.copy(imagePath = name)
                     )
                 )
-            }
-            if (font != null) {
-                val name = "font.${font.extension.ifBlank { "ttf" }}"
-                font.copyTo(File(staging, name), overwrite = true)
-                packaged = packaged.copy(fontPath = name)
-            } else {
-                packaged = packaged.copy(fontPath = null)
             }
             if (hasLocalIcons) {
                 val iconsDir = File(staging, "icons").apply { mkdirs() }

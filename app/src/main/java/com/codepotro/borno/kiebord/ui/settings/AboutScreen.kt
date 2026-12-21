@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +41,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,9 +59,50 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.codepotro.borno.kiebord.R
 
-private const val GITHUB_REPO_URL = "https://github.com/Aapan19/Kiebord"
-private const val GITHUB_ISSUES_URL = "https://github.com/Aapan19/Kiebord/issues"
+private const val GITHUB_REPO_URL = "https://github.com/Aapan19/KieBoardPlus"
+private const val GITHUB_ISSUES_URL = "https://github.com/Aapan19/KieBoardPlus/issues"
+private const val RELEASES_PAGE_URL = "https://github.com/Aapan19/KieBoardPlus/releases"
+private const val LATEST_RELEASE_API = "https://api.github.com/repos/Aapan19/KieBoardPlus/releases/latest"
 private const val SUPPORT_URL = "https://jayed.me/support-kiebord"
+
+/** Result of asking GitHub for the newest release. */
+private sealed class UpdateResult {
+    object UpToDate : UpdateResult()
+    object NoRelease : UpdateResult()
+    data class Newer(val tag: String, val url: String) : UpdateResult()
+    data class Failed(val reason: String) : UpdateResult()
+}
+
+private fun versionParts(v: String): List<Int> =
+    v.trim().removePrefix("v").removePrefix("V").split('.', '-', '+').mapNotNull { p -> p.takeWhile { it.isDigit() }.toIntOrNull() }
+
+private fun isNewer(latest: String, current: String): Boolean {
+    val a = versionParts(latest); val b = versionParts(current)
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val c = a.getOrElse(i) { 0 }.compareTo(b.getOrElse(i) { 0 })
+        if (c != 0) return c > 0
+    }
+    return false
+}
+
+private fun checkLatestRelease(current: String): UpdateResult = try {
+    val conn = (java.net.URL(LATEST_RELEASE_API).openConnection() as java.net.HttpURLConnection).apply {
+        connectTimeout = 10000; readTimeout = 15000
+        setRequestProperty("Accept", "application/vnd.github+json")
+    }
+    when (conn.responseCode) {
+        404 -> UpdateResult.NoRelease
+        200 -> {
+            val o = org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val tag = o.optString("tag_name")
+            val url = o.optString("html_url").ifBlank { RELEASES_PAGE_URL }
+            if (tag.isNotBlank() && isNewer(tag, current)) UpdateResult.Newer(tag, url) else UpdateResult.UpToDate
+        }
+        else -> UpdateResult.Failed("GitHub answered with code ${conn.responseCode}")
+    }
+} catch (e: Exception) {
+    UpdateResult.Failed("Could not reach GitHub. Check your internet connection.")
+}
 
 private data class OpenSourceLib(
     val name: String,
@@ -193,6 +239,10 @@ fun AboutScreen(
     val colors = LocalSettingsColors.current
 
     var showLicensesDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
+    val currentVersion = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
 
     val openSourceLibraries = remember {
         listOf(
@@ -254,11 +304,59 @@ fun AboutScreen(
                 description = "Core phonetic transliteration engine ported from BornoTSF, alongside National (BSTI) and Probhat specifications."
             ),
             OpenSourceLib(
+                name = "Bergamot Translator",
+                author = "Mozilla, the Bergamot project and contributors (Marian NMT, SentencePiece, ruy, cpuinfo)",
+                license = "MPL 2.0 (with MIT / BSD third-party parts)",
+                description = "Offline neural translation engine used by the Bergamot option in the translator.",
+                url = "https://github.com/browsermt/bergamot-translator"
+            ),
+            OpenSourceLib(
+                name = "Firefox Translations models",
+                author = "Mozilla and the Bergamot project",
+                license = "MPL 2.0",
+                description = "Offline translation language packs, downloaded only when you choose to in Translator settings.",
+                url = "https://github.com/mozilla/firefox-translations-models"
+            ),
+            OpenSourceLib(
+                name = "ML Kit On-Device Translation",
+                author = "Google LLC",
+                license = "ML Kit Terms of Service (Full edition only)",
+                description = "Offline translation option in the Full edition; its language packs are downloaded on demand.",
+                url = "https://developers.google.com/ml-kit/terms"
+            ),
+            OpenSourceLib(
                 name = "Material Symbols & Google Icons",
                 author = "Google LLC",
                 license = "Apache 2.0",
                 description = "Standard system and keyboard icons designed by Google."
             )
+        )
+    }
+
+    updateResult?.let { result ->
+        AlertDialog(
+            onDismissRequest = { updateResult = null },
+            title = { Text("Check Update") },
+            text = {
+                Text(
+                    when (result) {
+                        is UpdateResult.UpToDate -> "You are already using the latest version."
+                        is UpdateResult.NoRelease -> "No release has been published on GitHub yet."
+                        is UpdateResult.Newer -> "A newer version (${result.tag}) is available. You have $currentVersion."
+                        is UpdateResult.Failed -> result.reason
+                    }
+                )
+            },
+            confirmButton = {
+                when (result) {
+                    is UpdateResult.Newer -> TextButton(onClick = { updateResult = null; openUrl(context, result.url) }) { Text("Open release page") }
+                    is UpdateResult.NoRelease, is UpdateResult.Failed -> TextButton(onClick = { updateResult = null; openUrl(context, RELEASES_PAGE_URL) }) { Text("Open releases page") }
+                    else -> TextButton(onClick = { updateResult = null }) { Text("OK") }
+                }
+            },
+            dismissButton = {
+                if (result !is UpdateResult.UpToDate) TextButton(onClick = { updateResult = null }) { Text("Close") }
+            }
         )
     }
 
@@ -368,10 +466,18 @@ fun AboutScreen(
         SettingsGroup {
             SettingsNavigationItem(
                 title = "Maintainer",
-                subtitle = "Jayed Ahsan Saad & Shahjalal Aapan",
+                subtitle = "Jayed Ahsan Saad",
                 icon = Icons.Outlined.Person,
                 position = GroupPosition.TOP,
                 onClick = { openUrl(context, "https://jayed.me") }
+            )
+
+            SettingsNavigationItem(
+                title = "Contributor",
+                subtitle = "Shahjalal Aapan",
+                icon = Icons.Outlined.Person,
+                position = GroupPosition.MIDDLE,
+                onClick = { openUrl(context, "https://github.com/Aapan19") }
             )
 
             SettingsNavigationItem(
@@ -386,8 +492,25 @@ fun AboutScreen(
                 title = "Open Source Licenses",
                 subtitle = "Third-party libraries, tools & notices",
                 icon = Icons.Outlined.Code,
-                position = GroupPosition.BOTTOM,
+                position = GroupPosition.MIDDLE,
                 onClick = { showLicensesDialog = true }
+            )
+
+            SettingsNavigationItem(
+                title = "Check Update",
+                subtitle = if (checking) "Checking GitHub…" else "Version $currentVersion · look for a newer release",
+                icon = Icons.Outlined.SystemUpdate,
+                position = GroupPosition.BOTTOM,
+                onClick = {
+                    if (!checking) {
+                        checking = true
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { checkLatestRelease(currentVersion) }
+                            checking = false
+                            updateResult = r
+                        }
+                    }
+                }
             )
         }
 

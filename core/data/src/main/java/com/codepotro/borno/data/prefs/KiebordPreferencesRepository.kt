@@ -208,10 +208,13 @@ class KiebordPreferencesRepository private constructor(
         val SUGGESTIONS_ENABLED = booleanPreferencesKey("pref_suggestions_enabled")
         val NEXT_WORD_PREDICTION = booleanPreferencesKey("pref_next_word_prediction")
         val PHONETIC_AUTO_CORRECT = booleanPreferencesKey("pref_phonetic_auto_correct")
+        val MULTILINGUAL_TYPING = booleanPreferencesKey("pref_multilingual_typing")
+        val ANIMATIONS_ENABLED = booleanPreferencesKey("pref_animations_enabled")
         val BENGALI_SMART_PHONETIC = booleanPreferencesKey("pref_bengali_smart_phonetic")
         val BENGALI_SHOW_RAW_INPUT_CANDIDATE = booleanPreferencesKey("pref_bengali_show_raw_input_candidate")
         val BORNO_REMEMBER_SUGGESTION_CHOICE = booleanPreferencesKey("pref_borno_remember_suggestion_choice")
         val LEARNED_WORDS_ENABLED = booleanPreferencesKey("pref_learned_words_enabled")
+        val LEARNED_WORDS_MIN_OCCURRENCES = intPreferencesKey("pref_learned_words_min_occurrences")
         val GESTURE_TYPING_ENABLED = booleanPreferencesKey("pref_gesture_typing_enabled")
         val SHOW_GESTURE_TRAIL = booleanPreferencesKey("pref_show_gesture_trail")
         val AUTO_CAPITALIZATION = booleanPreferencesKey("pref_auto_capitalization")
@@ -272,14 +275,14 @@ class KiebordPreferencesRepository private constructor(
                 showNumberRow = prefs[PreferencesKeys.SHOW_NUMBER_ROW] ?: false,
                 showKeyBorders = prefs[PreferencesKeys.SHOW_KEY_BORDERS] ?: true,
                 showKeyShadows = prefs[PreferencesKeys.SHOW_KEY_SHADOWS] ?: true,
-                showKeyPopups = prefs[PreferencesKeys.SHOW_KEY_POPUPS] ?: true,
+                showKeyPopups = prefs[PreferencesKeys.SHOW_KEY_POPUPS] ?: false,
                 showSecondaryKeys = prefs[PreferencesKeys.SHOW_SECONDARY_KEYS] ?: true,
                 showGlobeKey = prefs[PreferencesKeys.SHOW_GLOBE_KEY] ?: true,
                 showEmojiKey = prefs[PreferencesKeys.SHOW_EMOJI_KEY] ?: false,
                 showEmojiRow = prefs[PreferencesKeys.SHOW_EMOJI_ROW] ?: false,
                 recentEmojis = prefs[PreferencesKeys.RECENT_EMOJIS]?.split(",")?.filter { it.isNotEmpty() } ?: emptyList(),
 
-                vibrateOnKeypress = prefs[PreferencesKeys.VIBRATE_ON_KEYPRESS] ?: true,
+                vibrateOnKeypress = prefs[PreferencesKeys.VIBRATE_ON_KEYPRESS] ?: false,
                 vibrationType = prefs[PreferencesKeys.VIBRATION_TYPE] ?: KiebordPreferences.VIBRATION_TYPE_HAPTIC,
                 vibrationStrength = prefs[PreferencesKeys.VIBRATION_STRENGTH] ?: 50,
                 soundOnKeypress = prefs[PreferencesKeys.SOUND_ON_KEYPRESS] ?: false,
@@ -302,7 +305,7 @@ class KiebordPreferencesRepository private constructor(
                 longPressDeleteEnabled = prefs[PreferencesKeys.LONG_PRESS_DELETE_ENABLED] ?: true,
                 selectiveDeleteEnabled = prefs[PreferencesKeys.SELECTIVE_DELETE_ENABLED] ?: true,
                 selectiveDeleteMode = prefs[PreferencesKeys.SELECTIVE_DELETE_MODE] ?: KiebordPreferences.DELETE_MODE_WORD,
-                fastDeleteEnabled = prefs[PreferencesKeys.FAST_DELETE_ENABLED] ?: false,
+                fastDeleteEnabled = prefs[PreferencesKeys.FAST_DELETE_ENABLED] ?: true,
                 volumeKeyGesturesEnabled = prefs[PreferencesKeys.VOLUME_KEY_GESTURES_ENABLED] ?: false,
                 volumeKeyGestureAction = prefs[PreferencesKeys.VOLUME_KEY_GESTURE_ACTION] ?: KiebordPreferences.VOLUME_ACTION_MOVE_CURSOR,
 
@@ -310,8 +313,7 @@ class KiebordPreferencesRepository private constructor(
                 enabledLayoutIds = run {
                     val rawSet = prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                         KiebordPreferences.LAYOUT_EN_QWERTY,
-                        KiebordPreferences.LAYOUT_BN_BORNO,
-                        KiebordPreferences.LAYOUT_BN_NATIONAL
+                        KiebordPreferences.LAYOUT_BN_BORNO
                     )
                     val orderRaw = prefs[PreferencesKeys.ENABLED_LAYOUT_ORDER]
                     if (!orderRaw.isNullOrBlank()) {
@@ -326,11 +328,19 @@ class KiebordPreferencesRepository private constructor(
                 suggestionsEnabled = prefs[PreferencesKeys.SUGGESTIONS_ENABLED] ?: true,
                 nextWordPrediction = prefs[PreferencesKeys.NEXT_WORD_PREDICTION] ?: false,
                 phoneticAutoCorrect = prefs[PreferencesKeys.PHONETIC_AUTO_CORRECT] ?: true,
+                multilingualTyping = prefs[PreferencesKeys.MULTILINGUAL_TYPING] ?: false,
+                animationsEnabled = prefs[PreferencesKeys.ANIMATIONS_ENABLED] ?: true,
                 bengaliSmartPhonetic = prefs[PreferencesKeys.BENGALI_SMART_PHONETIC] ?: true,
                 bengaliShowRawInputCandidate = prefs[PreferencesKeys.BENGALI_SHOW_RAW_INPUT_CANDIDATE] ?: true,
                 bornoRememberSuggestionChoice = prefs[PreferencesKeys.BORNO_REMEMBER_SUGGESTION_CHOICE] ?: true,
                 learnedWordsEnabled = prefs[PreferencesKeys.LEARNED_WORDS_ENABLED] ?: true,
-                gestureTypingEnabled = prefs[PreferencesKeys.GESTURE_TYPING_ENABLED] ?: true,
+                learnedWordsMinOccurrences = (prefs[PreferencesKeys.LEARNED_WORDS_MIN_OCCURRENCES]
+                    ?: KiebordPreferences.DEFAULT_LEARNED_WORDS_MIN_OCCURRENCES)
+                    .coerceIn(
+                        KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES,
+                        KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES
+                    ),
+                gestureTypingEnabled = prefs[PreferencesKeys.GESTURE_TYPING_ENABLED] ?: false,
                 showGestureTrail = prefs[PreferencesKeys.SHOW_GESTURE_TRAIL] ?: true,
                 autoCapitalization = prefs[PreferencesKeys.AUTO_CAPITALIZATION] ?: true,
                 doubleSpacePeriod = prefs[PreferencesKeys.DOUBLE_SPACE_PERIOD] ?: true,
@@ -347,7 +357,7 @@ class KiebordPreferencesRepository private constructor(
                     val validActionNames = listOf(
                         "EMOJI", "TEXT_EDIT", "NUMBER_PAD", "CLIPBOARD", "SETTINGS", "THEME_TOGGLE", "RESIZER", "FLOATING",
                         "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "TRADITIONAL_MODE",
-                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "SHARE_BORNO"
+                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "TRANSLATE", "SHARE_BORNO"
                     )
                     prefs[PreferencesKeys.PINNED_TOOLS]?.let { raw ->
                         raw.split(",").filter { it in validActionNames }.distinct()
@@ -359,7 +369,7 @@ class KiebordPreferencesRepository private constructor(
                     val coreActionNames = listOf(
                         "EMOJI", "TEXT_EDIT", "NUMBER_PAD", "CLIPBOARD", "SETTINGS", "THEME_TOGGLE", "RESIZER", "FLOATING",
                         "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "TRADITIONAL_MODE",
-                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE"
+                        "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "TRANSLATE"
                     )
                     val validActionNames = coreActionNames + "SHARE_BORNO"
                     val pinnedList = prefs[PreferencesKeys.PINNED_TOOLS]?.let { raw ->
@@ -372,8 +382,8 @@ class KiebordPreferencesRepository private constructor(
                 },
                 voiceTypingEnabled = prefs[PreferencesKeys.VOICE_TYPING_ENABLED] ?: true,
                 voiceTypingProvider = prefs[PreferencesKeys.VOICE_TYPING_PROVIDER] ?: KiebordPreferences.VOICE_PROVIDER_GOOGLE,
-                autoDeleteRecentClips = prefs[PreferencesKeys.AUTO_DELETE_RECENT_CLIPS] ?: fastCache.getBoolean("auto_delete_recent_clips", false),
-                autoDeleteRecentClipsDurationHours = prefs[PreferencesKeys.AUTO_DELETE_RECENT_CLIPS_DURATION_HOURS] ?: fastCache.getInt("auto_delete_recent_clips_duration_hours", 24),
+                autoDeleteRecentClips = prefs[PreferencesKeys.AUTO_DELETE_RECENT_CLIPS] ?: fastCache.getBoolean("auto_delete_recent_clips", true),
+                autoDeleteRecentClipsDurationHours = prefs[PreferencesKeys.AUTO_DELETE_RECENT_CLIPS_DURATION_HOURS] ?: fastCache.getInt("auto_delete_recent_clips_duration_hours", 48),
                 extraRowOverrides = run {
                     val overrides = mutableMapOf<String, Boolean>()
                     for ((key, value) in prefs.asMap()) {
@@ -575,8 +585,7 @@ class KiebordPreferencesRepository private constructor(
             prefs[PreferencesKeys.PRIMARY_LAYOUT_ID] = layoutId
             val currentEnabled = prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                 KiebordPreferences.LAYOUT_EN_QWERTY,
-                KiebordPreferences.LAYOUT_BN_BORNO,
-                KiebordPreferences.LAYOUT_BN_NATIONAL
+                KiebordPreferences.LAYOUT_BN_BORNO
             )
             if (!currentEnabled.contains(layoutId)) {
                 prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] = currentEnabled + layoutId
@@ -588,8 +597,7 @@ class KiebordPreferencesRepository private constructor(
         context.kiebordDataStore.edit { prefs ->
             val currentEnabled = (prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                 KiebordPreferences.LAYOUT_EN_QWERTY,
-                KiebordPreferences.LAYOUT_BN_BORNO,
-                KiebordPreferences.LAYOUT_BN_NATIONAL
+                KiebordPreferences.LAYOUT_BN_BORNO
             )).toMutableSet()
 
             if (enabled) {
@@ -635,8 +643,7 @@ class KiebordPreferencesRepository private constructor(
         context.kiebordDataStore.edit { prefs ->
             val currentEnabled = (prefs[PreferencesKeys.ENABLED_LAYOUT_IDS] ?: linkedSetOf(
                 KiebordPreferences.LAYOUT_EN_QWERTY,
-                KiebordPreferences.LAYOUT_BN_BORNO,
-                KiebordPreferences.LAYOUT_BN_NATIONAL
+                KiebordPreferences.LAYOUT_BN_BORNO
             )).toMutableSet()
 
             val changed = currentEnabled.removeAll(toRemove)
@@ -683,6 +690,14 @@ class KiebordPreferencesRepository private constructor(
         context.kiebordDataStore.edit { it[PreferencesKeys.NEXT_WORD_PREDICTION] = enabled }
     }
 
+    suspend fun updateAnimationsEnabled(enabled: Boolean) {
+        context.kiebordDataStore.edit { it[PreferencesKeys.ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun updateMultilingualTyping(enabled: Boolean) {
+        context.kiebordDataStore.edit { it[PreferencesKeys.MULTILINGUAL_TYPING] = enabled }
+    }
+
     suspend fun updatePhoneticAutoCorrect(enabled: Boolean) {
         context.kiebordDataStore.edit { it[PreferencesKeys.PHONETIC_AUTO_CORRECT] = enabled }
     }
@@ -701,6 +716,14 @@ class KiebordPreferencesRepository private constructor(
 
     suspend fun updateLearnedWordsEnabled(enabled: Boolean) {
         context.kiebordDataStore.edit { it[PreferencesKeys.LEARNED_WORDS_ENABLED] = enabled }
+    }
+
+    suspend fun updateLearnedWordsMinOccurrences(occurrences: Int) {
+        val clamped = occurrences.coerceIn(
+            KiebordPreferences.MIN_LEARNED_WORDS_OCCURRENCES,
+            KiebordPreferences.MAX_LEARNED_WORDS_OCCURRENCES
+        )
+        context.kiebordDataStore.edit { it[PreferencesKeys.LEARNED_WORDS_MIN_OCCURRENCES] = clamped }
     }
 
     suspend fun updateGestureTypingEnabled(enabled: Boolean) {
@@ -764,7 +787,7 @@ class KiebordPreferencesRepository private constructor(
         val coreActionNames = listOf(
             "EMOJI", "TEXT_EDIT", "NUMBER_PAD", "CLIPBOARD", "SETTINGS", "THEME_TOGGLE", "RESIZER", "FLOATING",
             "NUMBER_ROW_TOGGLE", "SECONDARY_KEYS_TOGGLE", "KEY_POPUP_TOGGLE", "ONE_HANDED", "TRADITIONAL_MODE",
-            "UNDO", "REDO", "EMOJI_ROW_TOGGLE"
+            "UNDO", "REDO", "EMOJI_ROW_TOGGLE", "TRANSLATE"
         )
         val validActionNames = coreActionNames + "SHARE_BORNO"
         val sanitizedPinned = pinned.filter { it in validActionNames }.distinct()

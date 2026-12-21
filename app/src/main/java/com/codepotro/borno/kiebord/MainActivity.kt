@@ -11,6 +11,9 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,6 +58,8 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.codepotro.borno.kiebord.ui.settings.AboutScreen
+import com.codepotro.borno.kiebord.ui.settings.ApiSettingsScreen
+import com.codepotro.borno.kiebord.ui.settings.TranslatorSettingsScreen
 import com.codepotro.borno.kiebord.ui.settings.AppearanceThemesScreen
 import com.codepotro.borno.kiebord.ui.settings.BackupRestoreScreen
 import com.codepotro.borno.kiebord.ui.settings.ClipboardSettingsScreen
@@ -64,7 +69,6 @@ import com.codepotro.borno.kiebord.ui.settings.PersonalDictionaryScreen
 import com.codepotro.borno.kiebord.ui.settings.DarkSettingsColors
 import com.codepotro.borno.kiebord.ui.settings.KeyboardLayoutsScreen
 import com.codepotro.borno.kiebord.ui.settings.LanguageExtensionsScreen
-import com.codepotro.borno.kiebord.ui.settings.TranslatorSettingsScreen
 import com.codepotro.borno.kiebord.ui.settings.LightSettingsColors
 import com.codepotro.borno.kiebord.ui.settings.LocalSettingsColors
 import com.codepotro.borno.kiebord.ui.settings.PreferencesScreen
@@ -119,6 +123,11 @@ class MainActivity : ComponentActivity() {
             val preferences by preferencesRepo.preferencesFlow.collectAsState(
                 initial = preferencesRepo.getInitialPreferences()
             )
+
+            LaunchedEffect(preferences.learnedWordsMinOccurrences) {
+                UserDictionaryRepository.getInstance(applicationContext)
+                    .updateLearnThreshold(preferences.learnedWordsMinOccurrences)
+            }
 
             val isDark = isSystemInDarkTheme()
             val settingsColors = if (isDark) DarkSettingsColors else LightSettingsColors
@@ -283,7 +292,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val target = intent.getStringExtra("navigate_to")
-            ?: if (intent.action == "com.codepotro.borno.kiebord.action.THEMES") "themes" else null
+            ?: if (intent.action == "${packageName}.action.THEMES") "themes" else null
         val prefillPhrase = intent.getStringExtra("prefill_phrase")
         if (!prefillPhrase.isNullOrBlank()) {
             pendingDictPrefillPhrase = prefillPhrase
@@ -345,7 +354,7 @@ fun KiebordSettingsApp(
     var currentScreen by remember {
         val target = navigationTarget
             ?: (context as? android.app.Activity)?.intent?.getStringExtra("navigate_to")
-            ?: if ((context as? android.app.Activity)?.intent?.action == "com.codepotro.borno.kiebord.action.THEMES") "themes" else null
+            ?: if ((context as? android.app.Activity)?.intent?.action == "${context.packageName}.action.THEMES") "themes" else null
         val initial = when {
             target == "main" -> SettingsScreen.Main
             target == "layouts" -> SettingsScreen.KeyboardLayouts
@@ -353,6 +362,7 @@ fun KiebordSettingsApp(
             target == "extensions" || target == "language_extensions" || target == "languages" || pendingLangPackImportUri != null -> SettingsScreen.LanguageExtensions
             target == "backup" || target == "backup_restore" || target == "restore" || pendingClipboardImportUri != null || pendingDictionaryImportUri != null -> SettingsScreen.BackupRestore
             target == "clipboard" -> SettingsScreen.Clipboard
+            target == "translator" -> SettingsScreen.Translator
             target == "dictionary" || target == "personal_dictionary" -> SettingsScreen.PersonalDictionary
             target == "preferences" -> SettingsScreen.Preferences
             !isSetupFinished -> SettingsScreen.Onboarding
@@ -431,7 +441,12 @@ fun KiebordSettingsApp(
     var isPredictiveBackActive by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // Keeps each screen's scroll position while a sub-menu is open on top of it.
+    val screenStates = rememberSaveableStateHolder()
+
     val navigateTo: (SettingsScreen) -> Unit = { screen ->
+        // A newly opened menu starts at the top.
+        screenStates.removeState(screen.toString())
         backStack = backStack + currentScreen
         currentScreen = screen
     }
@@ -498,16 +513,19 @@ fun KiebordSettingsApp(
             AnimatedContent(
                 targetState = currentScreen,
                 transitionSpec = {
-                    if (targetState == SettingsScreen.Main) {
-                        (slideInHorizontally { -it / 3 } + fadeIn(tween(220))) togetherWith
-                                (slideOutHorizontally { it } + fadeOut(tween(180)))
+                    if (!preferences.animationsEnabled) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else if (targetState == SettingsScreen.Main) {
+                        (slideInHorizontally(tween(200)) { -it / 4 } + fadeIn(tween(180))) togetherWith
+                                (slideOutHorizontally(tween(200)) { it / 3 } + fadeOut(tween(140)))
                     } else {
-                        (slideInHorizontally { it } + fadeIn(tween(220))) togetherWith
-                                (slideOutHorizontally { -it / 3 } + fadeOut(tween(180)))
+                        (slideInHorizontally(tween(200)) { it / 3 } + fadeIn(tween(180))) togetherWith
+                                (slideOutHorizontally(tween(200)) { -it / 4 } + fadeOut(tween(140)))
                     }
                 },
                 label = "SettingsInnerContentTransition"
             ) { screen ->
+                screenStates.SaveableStateProvider(screen.toString()) {
                 when (screen) {
                     is SettingsScreen.Main -> {
                         SettingsMainScreen(
@@ -604,6 +622,12 @@ fun KiebordSettingsApp(
                     is SettingsScreen.Preferences -> {
                         PreferencesScreen(
                             preferences = preferences,
+                            onUpdateMultilingualTyping = { enabled ->
+                                scope.launch { preferencesRepo.updateMultilingualTyping(enabled) }
+                            },
+                            onUpdateAnimations = { enabled ->
+                                scope.launch { preferencesRepo.updateAnimationsEnabled(enabled) }
+                            },
                             onUpdateVibrate = { enabled ->
                                 scope.launch { preferencesRepo.updateVibrateOnKeypress(enabled) }
                             },
@@ -735,6 +759,9 @@ fun KiebordSettingsApp(
                             onUpdateLearnedWordsEnabled = { enabled ->
                                 scope.launch { preferencesRepo.updateLearnedWordsEnabled(enabled) }
                             },
+                            onUpdateLearnedWordsMinOccurrences = { occurrences ->
+                                scope.launch { preferencesRepo.updateLearnedWordsMinOccurrences(occurrences) }
+                            },
                             onDeleteLearnedWords = {
                                 UserDictionaryRepository.getInstance(context).clearAll()
                                 BornoSuggestionChoiceRepository.getInstance(context).clearAll()
@@ -784,6 +811,17 @@ fun KiebordSettingsApp(
                         )
                     }
 
+                    is SettingsScreen.Translator -> {
+                        TranslatorSettingsScreen(
+                            onOpenApi = { navigateTo(SettingsScreen.Api) },
+                            onBack = navigateBack
+                        )
+                    }
+
+                    is SettingsScreen.Api -> {
+                        ApiSettingsScreen(onBack = navigateBack)
+                    }
+
                     is SettingsScreen.Clipboard -> {
                         ClipboardSettingsScreen(
                             clipboardManager = SandboxedClipboardManager.getInstance(context),
@@ -828,10 +866,6 @@ fun KiebordSettingsApp(
                         )
                     }
 
-                    is SettingsScreen.Translator -> {
-                        TranslatorSettingsScreen(onBack = navigateBack)
-                    }
-
                     is SettingsScreen.BackupRestore -> {
                         BackupRestoreScreen(
                             clipboardManager = SandboxedClipboardManager.getInstance(context),
@@ -870,6 +904,7 @@ fun KiebordSettingsApp(
                             }
                         )
                     }
+                }
                 }
             }
         }

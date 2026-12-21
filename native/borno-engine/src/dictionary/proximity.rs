@@ -301,7 +301,7 @@ impl KeyProximity {
 
         // 3. Fallback to predefined layout proximities
         match layout_id {
-            "bn_borno" | "bn_national" => BORNO_PROXIMITY.get_or_init(Self::borno_phonetic),
+            "bn_borno" | "bn_borno_phonetic" | "bn_national" => BORNO_PROXIMITY.get_or_init(Self::borno_phonetic),
             "bn_probhat" => PROBHAT_PROXIMITY.get_or_init(Self::probhat),
             "bn_avro" => EMPTY_PROXIMITY.get_or_init(Self::new),
             "bn" => BORNO_PROXIMITY.get_or_init(Self::borno_phonetic),

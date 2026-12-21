@@ -163,6 +163,12 @@ fun KeyboardLayoutsScreen(
                 layoutDef = PredefinedLayouts.BengaliBorno
             ),
             LayoutCardData(
+                id = KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC,
+                name = "বর্ণ ফোনেটিক",
+                description = PredefinedLayouts.BengaliBornoPhonetic.description ?: "Original Borno Phonetic layout.",
+                layoutDef = PredefinedLayouts.BengaliBornoPhonetic
+            ),
+            LayoutCardData(
                 id = KiebordPreferences.LAYOUT_BN_NATIONAL,
                 name = "জাতীয় (BSTI)",
                 description = PredefinedLayouts.BengaliNational.description ?: "National BSTI layout",

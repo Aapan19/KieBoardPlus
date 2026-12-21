@@ -1,4 +1,4 @@
-﻿package com.codepotro.borno.theme
+package com.codepotro.borno.theme
 
 import com.codepotro.borno.theme.ThemeColorUtils.toKeyboardThemeSpec
 import kotlinx.serialization.json.Json
@@ -18,7 +18,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Utilities for detecting, inspecting, extracting, and packaging full `.bornotheme`
- * ZIP archives containing companion assets (background images, custom fonts, key icons).
+ * ZIP archives containing companion assets (background images and key icons).
  */
 object ThemeZipUtils {
 
@@ -81,7 +81,7 @@ object ThemeZipUtils {
 
     /**
      * Analyzes an unpacked theme folder [themeDir], discovers specification files,
-     * auto-detects companion assets (wallpaper, font, and custom key icons),
+     * auto-detects companion assets (wallpaper and custom key icons),
      * normalizes all relative paths to absolute disk paths, and returns a ready-to-render
      * [KeyboardThemeSpec].
      */
@@ -149,20 +149,7 @@ object ThemeZipUtils {
             )
         }
 
-        // 3. Auto-discover typography font if not already set or if path is relative
-        val currentFontPath = spec.fontPath
-        val resolvedFontPath: String? = if (!currentFontPath.isNullOrBlank()) {
-            resolvePathInDir(themeDir, currentFontPath)
-        } else {
-            findFirstMatchingFile(themeDir, listOf("font", "keyboard_font", "typeface"), listOf("ttf", "otf"))?.absolutePath
-                ?: findAnyFileWithExtensions(themeDir, listOf("ttf", "otf"))?.absolutePath
-        }
-
-        if (!resolvedFontPath.isNullOrBlank()) {
-            spec = spec.copy(fontPath = resolvedFontPath)
-        }
-
-        // 4. Auto-discover and resolve keycap icons
+        // 3. Auto-discover and resolve keycap icons
         val iconsDir = File(themeDir, "icons").takeIf { it.exists() && it.isDirectory }
         val iconSearchDirs = listOfNotNull(iconsDir, themeDir)
 
@@ -209,8 +196,8 @@ object ThemeZipUtils {
         val relFile = File(rootDir, path)
         if (relFile.exists()) return relFile.absolutePath
 
-        // Check if inside fonts/ or icons/ or images/
-        val subDirs = listOf("fonts", "icons", "images", "assets")
+        // Check if inside icons/ or images/
+        val subDirs = listOf("icons", "images", "assets")
         for (sub in subDirs) {
             val subFile = File(File(rootDir, sub), path)
             if (subFile.exists()) return subFile.absolutePath
@@ -228,21 +215,6 @@ object ThemeZipUtils {
                 if (baseNames.any { it.equals(nameWithoutExt, ignoreCase = true) } && extensions.contains(ext)) {
                     return f
                 }
-            }
-        }
-        return null
-    }
-
-    private fun findAnyFileWithExtensions(dir: File, extensions: List<String>): File? {
-        if (!dir.exists() || !dir.isDirectory) return null
-        val files = dir.listFiles() ?: return null
-        for (f in files) {
-            if (f.isFile && extensions.contains(f.extension.lowercase())) {
-                return f
-            }
-            if (f.isDirectory) {
-                val nested = findAnyFileWithExtensions(f, extensions)
-                if (nested != null) return nested
             }
         }
         return null
@@ -275,17 +247,6 @@ object ThemeZipUtils {
                     ),
                     backgroundImageBase64 = null
                 )
-            }
-        }
-
-        // Font
-        val fontPath = spec.fontPath
-        if (!fontPath.isNullOrBlank()) {
-            val fontFile = File(fontPath)
-            if (fontFile.exists() && fontFile.isFile) {
-                val entryName = "font.${fontFile.extension.ifBlank { "ttf" }}"
-                filesToZip.add(fontFile to entryName)
-                cleanSpec = cleanSpec.copy(fontPath = entryName)
             }
         }
 

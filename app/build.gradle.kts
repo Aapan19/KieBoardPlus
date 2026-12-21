@@ -10,23 +10,13 @@ android {
     ndkVersion = "26.2.11394342"
 
     defaultConfig {
-        applicationId = "com.codepotro.borno.kiebord"
+        applicationId = "com.codepotro.borno.kiebord.plus"
         minSdk = 24
         targetSdk = 36
         versionCode = 32
         versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    // Build device-specific APKs to avoid bundling every native ABI in one download.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = true
-        }
     }
 
     signingConfigs {
@@ -38,6 +28,17 @@ android {
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             }
+        }
+    }
+
+    // One smaller APK per phone type instead of a single huge APK with every CPU type inside.
+    // Almost all current phones (including Redmi Note 12) need arm64-v8a.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
         }
     }
 

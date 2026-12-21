@@ -562,6 +562,19 @@ pub fn get_suggestions(input: &str, lang_or_layout: &str, max_results: usize) ->
             }
         }
 
+        // The original (upstream) Borno Phonetic layout keeps its own original alternatives.
+        if words.len() < max_results && lang_or_layout == "bn_borno_phonetic" {
+            let alts = crate::translit::borno_phonetic_original::BornoPhonetic::suggest_transliterations(input);
+            for alt in alts {
+                if alt != input && !words.contains(&alt) && dict.contains_word(&alt) {
+                    words.push(alt);
+                    if words.len() >= max_results {
+                        break;
+                    }
+                }
+            }
+        }
+
         // Strict language separation: purge cross-language words
         if is_bn {
             words.retain(|w| !w.chars().any(|c| c.is_ascii_alphabetic()));

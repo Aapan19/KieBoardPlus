@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.filled.Pin
 import androidx.compose.material.icons.filled.Settings
@@ -118,7 +119,6 @@ fun ToolsDrawerView(
         mapOf(
             ToolbarAction.TEXT_EDIT to DrawerTool(ToolbarAction.TEXT_EDIT, iconResId = R.drawable.ic_text_edit, label = "Text editing"),
             ToolbarAction.CLIPBOARD to DrawerTool(ToolbarAction.CLIPBOARD, icon = Icons.AutoMirrored.Outlined.Assignment, label = "Clipboard"),
-            ToolbarAction.TRANSLATOR to DrawerTool(ToolbarAction.TRANSLATOR, icon = Icons.Outlined.Translate, label = "Translator"),
             ToolbarAction.THEME_TOGGLE to DrawerTool(ToolbarAction.THEME_TOGGLE, icon = Icons.Outlined.Palette, label = "Theme"),
             ToolbarAction.RESIZER to DrawerTool(ToolbarAction.RESIZER, iconResId = R.drawable.ic_resize, label = "Resize"),
             ToolbarAction.FLOATING to DrawerTool(ToolbarAction.FLOATING, iconResId = R.drawable.ic_floating_keyboard, label = "Floating"),
@@ -133,6 +133,7 @@ fun ToolsDrawerView(
             ToolbarAction.REDO to DrawerTool(ToolbarAction.REDO, iconResId = R.drawable.ic_redo, label = "Redo"),
             ToolbarAction.NUMBER_PAD to DrawerTool(ToolbarAction.NUMBER_PAD, icon = Icons.Outlined.Dialpad, label = "Number Pad"),
             ToolbarAction.EMOJI_ROW_TOGGLE to DrawerTool(ToolbarAction.EMOJI_ROW_TOGGLE, icon = Icons.Outlined.Mood, label = "Emoji row"),
+            ToolbarAction.TRANSLATE to DrawerTool(ToolbarAction.TRANSLATE, icon = Icons.Outlined.Translate, label = "Translate"),
             ToolbarAction.SHARE_BORNO to DrawerTool(ToolbarAction.SHARE_BORNO, icon = Icons.Outlined.Share, label = "Share Borno")
         )
     }
