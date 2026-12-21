@@ -1450,6 +1450,19 @@ class PredefinedLayoutsTest {
         assertEquals("bn_fixed", layout.processor)
         assertEquals(4, layout.rows.size)
 
+        // Verify canonical Ekushey Unijoy Reph (র্) on Shift+A and Visarga (ঃ) accessibility
+        val aKey = layout.rows[1].keys[0]
+        assertEquals("ৃ", aKey.label)
+        assertEquals("র্", aKey.shiftedLabel)
+        assertEquals("ঋ", aKey.flickUp)
+        assertEquals(listOf("ঋ", "র্"), aKey.moreKeys)
+        assertEquals(listOf("ঃ"), aKey.shiftedMoreKeys)
+
+        val gKey = layout.rows[1].keys[4]
+        assertEquals("্", gKey.label)
+        assertEquals("ঁ", gKey.shiftedLabel)
+        assertTrue("G key must provide Visarga (ঃ) on long-press", gKey.moreKeys.contains("ঃ"))
+
         // Unijoy must no longer ship as a plain bundled layout asset
         val legacyAsset = listOf(
             java.io.File("../../feature/ime/src/main/assets/layouts/bn_unijoy.json"),
@@ -1481,6 +1494,7 @@ class PredefinedLayoutsTest {
                 zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).readText()
             )
             assertEquals("unijoy", manifest.id)
+            assertEquals(2, manifest.version)
             assertEquals("bn", manifest.language)
             assertEquals(listOf("bn_unijoy"), manifest.layouts)
 
@@ -1494,6 +1508,140 @@ class PredefinedLayoutsTest {
             val entries = zip.entries().asSequence().map { it.name }.toList()
             assertFalse("unijoy.bornolang must not contain a dictionary", entries.any { it.startsWith("dictionaries/") || it.endsWith(".dict") })
         }
+
+        // Verify catalog index.json matches unijoy.bornolang
+        val indexFile = listOf(
+            java.io.File("../../language-packs/index.json"),
+            java.io.File("language-packs/index.json"),
+            java.io.File("../language-packs/index.json")
+        ).firstOrNull { it.exists() }
+        assertNotNull("language-packs/index.json must exist", indexFile)
+        val catalog = json.decodeFromString<List<com.codepotro.borno.data.langpack.PackCatalogEntry>>(indexFile!!.readText())
+        val unijoyCatalog = catalog.firstOrNull { it.id == "unijoy" }
+        assertNotNull("unijoy entry must exist in language-packs/index.json", unijoyCatalog)
+        assertEquals(2, unijoyCatalog!!.version)
+        assertEquals(extFile.length(), unijoyCatalog.sizeBytes)
+        val actualSha = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(extFile.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(actualSha, unijoyCatalog.sha256)
+    }
+
+    @Test
+    fun testNationalPlusExtensionPackIntegrity() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+        val layoutFile = listOf(
+            java.io.File("../../assets-src/language-packs/national_plus/layouts/bn_national_plus.json"),
+            java.io.File("assets-src/language-packs/national_plus/layouts/bn_national_plus.json"),
+            java.io.File("../assets-src/language-packs/national_plus/layouts/bn_national_plus.json")
+        ).firstOrNull { it.exists() }
+        assertNotNull("bn_national_plus.json must exist in assets-src/language-packs/national_plus/layouts/", layoutFile)
+
+        val layout = json.decodeFromString<com.codepotro.borno.common.model.KeyboardLayoutDef>(layoutFile!!.readText())
+        assertEquals("bn_national_plus", layout.id)
+        assertEquals("জাতীয়+", layout.name)
+        assertEquals("জাতীয়+", layout.displayName)
+        assertEquals("bn", layout.language)
+        assertEquals("bn_fixed", layout.processor)
+        assertEquals(4, layout.rows.size)
+
+        // Verify জাতীয়+ is a faithful clone of জাতীয় (BSTI) with every shifted key added to normal-key long-press
+        val base = PredefinedLayouts.BengaliNational
+        assertEquals(base.rows.size, layout.rows.size)
+        for (rowIdx in base.rows.indices) {
+            val baseRow = base.rows[rowIdx]
+            val plusRow = layout.rows[rowIdx]
+            assertEquals("Row $rowIdx key count must match জাতীয় (BSTI)", baseRow.keys.size, plusRow.keys.size)
+            for (keyIdx in baseRow.keys.indices) {
+                val baseKey = baseRow.keys[keyIdx]
+                val plusKey = plusRow.keys[keyIdx]
+                assertEquals("Row $rowIdx Key $keyIdx type mismatch", baseKey.type, plusKey.type)
+                assertEquals("Row $rowIdx Key $keyIdx label mismatch", baseKey.label, plusKey.label)
+                assertEquals("Row $rowIdx Key $keyIdx shiftedLabel mismatch", baseKey.shiftedLabel, plusKey.shiftedLabel)
+                assertEquals("Row $rowIdx Key $keyIdx shiftedFlickUp mismatch", baseKey.shiftedFlickUp, plusKey.shiftedFlickUp)
+
+                // Existing unshifted flickUp and moreKeys from জাতীয় (BSTI) must be preserved
+                if (baseKey.flickUp != null) {
+                    assertEquals("Row $rowIdx Key $keyIdx flickUp must be preserved", baseKey.flickUp, plusKey.flickUp)
+                }
+                for (existingMore in baseKey.moreKeys) {
+                    assertTrue(
+                        "Row $rowIdx Key $keyIdx (${plusKey.label}) must keep existing moreKey '$existingMore'",
+                        plusKey.moreKeys.contains(existingMore)
+                    )
+                }
+
+                // Every shifted key must be accessible on normal-key long-press without leaking into shifted mode
+                val shifted = baseKey.shiftedLabel
+                if (!shifted.isNullOrEmpty()) {
+                    assertTrue(
+                        "Row $rowIdx Key $keyIdx (${plusKey.label}) must include shiftedLabel '$shifted' in moreKeys",
+                        plusKey.moreKeys.contains(shifted)
+                    )
+                    if (baseKey.flickUp == null) {
+                        assertEquals(
+                            "Row $rowIdx Key $keyIdx (${plusKey.label}) should expose shiftedLabel '$shifted' as flickUp",
+                            shifted,
+                            plusKey.flickUp
+                        )
+                    }
+                    val expectedShiftedMoreKeys = baseKey.shiftedMoreKeys ?: emptyList()
+                    assertEquals(
+                        "Row $rowIdx Key $keyIdx (${plusKey.label}) shiftedMoreKeys must match জাতীয় (BSTI) without leaking unshifted moreKeys",
+                        expectedShiftedMoreKeys,
+                        plusKey.moreKeys(com.codepotro.borno.common.model.ShiftState.ONE_SHOT)
+                    )
+                }
+            }
+        }
+
+        // Verify downloadable .bornolang archive in language-packs/releases/
+        val extFile = listOf(
+            java.io.File("../../language-packs/releases/national_plus.bornolang"),
+            java.io.File("language-packs/releases/national_plus.bornolang"),
+            java.io.File("../language-packs/releases/national_plus.bornolang")
+        ).firstOrNull { it.exists() }
+        assertNotNull("national_plus.bornolang must exist in language-packs/releases/", extFile)
+
+        java.util.zip.ZipFile(extFile!!).use { zip ->
+            val manifestEntry = zip.getEntry("pack.json")
+            assertNotNull("pack.json must exist in national_plus.bornolang", manifestEntry)
+            val manifest = json.decodeFromString<com.codepotro.borno.data.langpack.LanguagePackMetadata>(
+                zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).readText()
+            )
+            assertEquals("national_plus", manifest.id)
+            assertEquals(1, manifest.version)
+            assertEquals("bn", manifest.language)
+            assertEquals(listOf("bn_national_plus"), manifest.layouts)
+
+            val layoutEntry = zip.getEntry("layouts/bn_national_plus.json")
+            assertNotNull("bn_national_plus.json must exist in national_plus.bornolang", layoutEntry)
+            val packedLayout = json.decodeFromString<com.codepotro.borno.common.model.KeyboardLayoutDef>(
+                zip.getInputStream(layoutEntry).bufferedReader(Charsets.UTF_8).readText()
+            )
+            assertEquals("Packed layout must match the pack source", layout, packedLayout)
+
+            val entries = zip.entries().asSequence().map { it.name }.toList()
+            assertFalse("national_plus.bornolang must not contain a dictionary", entries.any { it.startsWith("dictionaries/") || it.endsWith(".dict") })
+        }
+
+        // Verify catalog index.json matches national_plus.bornolang
+        val indexFile = listOf(
+            java.io.File("../../language-packs/index.json"),
+            java.io.File("language-packs/index.json"),
+            java.io.File("../language-packs/index.json")
+        ).firstOrNull { it.exists() }
+        assertNotNull("language-packs/index.json must exist", indexFile)
+        val catalog = json.decodeFromString<List<com.codepotro.borno.data.langpack.PackCatalogEntry>>(indexFile!!.readText())
+        val plusCatalog = catalog.firstOrNull { it.id == "national_plus" }
+        assertNotNull("national_plus entry must exist in language-packs/index.json", plusCatalog)
+        assertEquals(1, plusCatalog!!.version)
+        assertEquals(extFile.length(), plusCatalog.sizeBytes)
+        val actualSha = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(extFile.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(actualSha, plusCatalog.sha256)
     }
 
     @Test
@@ -1525,6 +1673,49 @@ class PredefinedLayoutsTest {
         numberRowBn.keys.forEach { key ->
             assertEquals(key.label, key.displayLabel(com.codepotro.borno.common.model.ShiftState.UNSHIFTED))
             assertEquals(key.commitText ?: key.label, key.textToCommit(com.codepotro.borno.common.model.ShiftState.UNSHIFTED))
+        }
+    }
+
+    @Test
+    fun testEnQwertyTopRowSymbolHintsWithNumberRowEnabled() {
+        val qwerty = PredefinedLayouts.EnglishQwerty
+        val expectedDigits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        val expectedSymbols = listOf("%", "\\", "|", "=", "[", "]", "<", ">", "{", "}")
+
+        val rowsWithoutNumRow = qwerty.resolveCoreRowsForAlpha(showNumberRow = false)
+        assertEquals(expectedDigits, rowsWithoutNumRow[0].keys.map { it.flickUp })
+        assertEquals(listOf("3", "é", "è", "ê", "ë", "ē"), rowsWithoutNumRow[0].keys[2].moreKeys)
+
+        val rowsWithNumRow = qwerty.resolveCoreRowsForAlpha(showNumberRow = true)
+        assertEquals(4, rowsWithNumRow.size)
+        for (state in listOf(
+            com.codepotro.borno.common.model.ShiftState.UNSHIFTED,
+            com.codepotro.borno.common.model.ShiftState.ONE_SHOT
+        )) {
+            assertEquals(expectedSymbols, rowsWithNumRow[0].keys.map { it.flickUp(state) })
+            assertEquals(expectedSymbols, rowsWithNumRow[0].keys.map { it.moreKeys(state).first() })
+        }
+        assertEquals(listOf("|", "é", "è", "ê", "ë", "ē"), rowsWithNumRow[0].keys[2].moreKeys)
+        assertEquals(listOf("<", "ú", "ù", "û", "ü", "ū"), rowsWithNumRow[0].keys[6].moreKeys)
+        assertEquals(listOf(">", "í", "ì", "î", "ï", "ī"), rowsWithNumRow[0].keys[7].moreKeys)
+        assertEquals(listOf("{", "ó", "ò", "ô", "ö", "œ", "ø", "ō", "õ"), rowsWithNumRow[0].keys[8].moreKeys)
+
+        assertEquals(qwerty.rows[1], rowsWithNumRow[1])
+        assertEquals(qwerty.rows[2], rowsWithNumRow[2])
+        assertEquals(qwerty.rows[3], rowsWithNumRow[3])
+
+        for (other in listOf(
+            PredefinedLayouts.BengaliBorno,
+            PredefinedLayouts.BengaliAvro,
+            PredefinedLayouts.BengaliNational,
+            PredefinedLayouts.BengaliProbhat,
+            PredefinedLayouts.BengaliBornoEasy
+        )) {
+            assertEquals(
+                "Layout ${other.id} should not be altered by resolveCoreRowsForAlpha",
+                other.rows,
+                other.resolveCoreRowsForAlpha(showNumberRow = true)
+            )
         }
     }
 }

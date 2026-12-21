@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,11 +43,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,9 +62,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.feature.ime.clipboard.ClipboardEntry
+import com.codepotro.borno.feature.ime.clipboard.ClipboardScrollPositionStore
 import com.codepotro.borno.theme.KiebordTheme
 import com.codepotro.borno.theme.ThemeColorUtils
 import java.io.File
+import com.codepotro.borno.theme.effectivePanelForeground
+import com.codepotro.borno.theme.effectiveToolbarChipBackground
+import com.codepotro.borno.theme.effectiveToolbarChipForeground
 
 private enum class ClipboardFilter {
     ALL,
@@ -81,6 +89,7 @@ fun ClipboardPanelView(
     height: Dp,
     modifier: Modifier = Modifier,
     onSyncRequest: (() -> Unit)? = null,
+    scrollPositionStore: ClipboardScrollPositionStore = ClipboardScrollPositionStore.Default,
     imageFile: (ClipboardEntry) -> File? = { null },
     hasImageAccess: Boolean = true,
     onRequestImageAccess: () -> Unit = {}
@@ -98,6 +107,10 @@ fun ClipboardPanelView(
 
     val hasBackdrop = colorScheme.themeSpec?.background?.image != null || colorScheme.themeSpec?.background?.gradient != null
     val panelBg = if (hasBackdrop) Color.Transparent else colorScheme.containerBackground
+    val panelFg = colorScheme.effectivePanelForeground
+    val surfaceCardBg = colorScheme.effectiveToolbarChipBackground
+    val surfaceCardFg = colorScheme.effectiveToolbarChipForeground
+    val surfaceCardBorder = surfaceCardFg.copy(alpha = 0.16f)
 
     BoxWithConstraints(
         modifier = modifier
@@ -133,14 +146,20 @@ fun ClipboardPanelView(
                     modifier = Modifier
                         .size(headerBackSize)
                         .clip(CircleShape)
-                        .background(Color(0x22FFFFFF))
+                        .background(
+                            if (ThemeColorUtils.isColorDark(colorScheme.containerBackground)) {
+                                Color(0x22FFFFFF)
+                            } else {
+                                panelFg.copy(alpha = 0.11f)
+                            }
+                        )
                         .clickable(onClick = onClose),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
-                        tint = colorScheme.keyForeground,
+                        tint = panelFg,
                         modifier = Modifier.size(if (isCompact) 18.dp else 20.dp)
                     )
                 }
@@ -149,7 +168,7 @@ fun ClipboardPanelView(
 
                 Text(
                     text = "Clipboard",
-                    color = colorScheme.keyForeground,
+                    color = panelFg,
                     fontSize = headerTitleSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -159,15 +178,23 @@ fun ClipboardPanelView(
 
                 Spacer(modifier = Modifier.width(if (isCompact) 4.dp else 8.dp))
 
-                val activeSegmentFg = if (ThemeColorUtils.isColorDark(colorScheme.accentColor)) Color.White else colorScheme.actionKeyForeground
+                val activeSegmentFg = ThemeColorUtils.ensureContrast(
+                    foreground = if (colorScheme.accentForeground != Color.Unspecified) {
+                        colorScheme.accentForeground
+                    } else {
+                        colorScheme.actionKeyForeground
+                    },
+                    background = colorScheme.accentColor,
+                    minContrast = 4.5f
+                )
 
                 // Pin / Recent toggle group button (fully rounded pill)
                 Row(
                     modifier = Modifier
                         .height(32.dp)
                         .clip(CircleShape)
-                        .background(colorScheme.keyBackground)
-                        .border(BorderStroke(1.dp, colorScheme.keyForeground.copy(alpha = 0.15f)), CircleShape)
+                        .background(surfaceCardBg)
+                        .border(BorderStroke(1.dp, surfaceCardBorder), CircleShape)
                         .padding(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -188,7 +215,7 @@ fun ClipboardPanelView(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
-                            color = if (currentFilter == ClipboardFilter.ALL) activeSegmentFg else colorScheme.keyForeground.copy(alpha = 0.75f)
+                            color = if (currentFilter == ClipboardFilter.ALL) activeSegmentFg else surfaceCardFg.copy(alpha = 0.78f)
                         )
                     }
 
@@ -211,7 +238,7 @@ fun ClipboardPanelView(
                                 Icon(
                                     imageVector = Icons.Outlined.PushPin,
                                     contentDescription = null,
-                                    tint = if (currentFilter == ClipboardFilter.PINNED) activeSegmentFg else colorScheme.keyForeground.copy(alpha = 0.75f),
+                                    tint = if (currentFilter == ClipboardFilter.PINNED) activeSegmentFg else surfaceCardFg.copy(alpha = 0.78f),
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
@@ -221,7 +248,7 @@ fun ClipboardPanelView(
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
-                                color = if (currentFilter == ClipboardFilter.PINNED) activeSegmentFg else colorScheme.keyForeground.copy(alpha = 0.75f)
+                                color = if (currentFilter == ClipboardFilter.PINNED) activeSegmentFg else surfaceCardFg.copy(alpha = 0.78f)
                             )
                         }
                     }
@@ -234,14 +261,20 @@ fun ClipboardPanelView(
                     modifier = Modifier
                         .size(headerEditSize)
                         .clip(CircleShape)
-                        .background(Color(0x22FFFFFF))
+                        .background(
+                            if (ThemeColorUtils.isColorDark(colorScheme.containerBackground)) {
+                                Color(0x22FFFFFF)
+                            } else {
+                                panelFg.copy(alpha = 0.11f)
+                            }
+                        )
                         .clickable(onClick = onOpenSettings),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = "Clipboard settings",
-                        tint = colorScheme.keyForeground,
+                        tint = panelFg,
                         modifier = Modifier.size(if (isCompact) 16.dp else 18.dp)
                     )
                 }
@@ -286,7 +319,7 @@ fun ClipboardPanelView(
                 ) {
                     Text(
                         text = "Copied text and screenshots will appear here",
-                        color = colorScheme.keyForeground.copy(alpha = 0.5f),
+                        color = panelFg.copy(alpha = 0.55f),
                         fontSize = 14.sp
                     )
                 }
@@ -299,61 +332,100 @@ fun ClipboardPanelView(
                 ) {
                     Text(
                         text = "No pinned clips yet",
-                        color = colorScheme.keyForeground.copy(alpha = 0.5f),
+                        color = panelFg.copy(alpha = 0.55f),
                         fontSize = 14.sp
                     )
                 }
             } else {
-                LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(gridSpacing),
-                    verticalItemSpacing = gridSpacing,
-                    contentPadding = PaddingValues(bottom = 8.dp, top = 2.dp)
-                ) {
-                    // Recent section FIRST (above)
-                    if (currentFilter == ClipboardFilter.ALL && recentClips.isNotEmpty()) {
-                        item(span = StaggeredGridItemSpan.FullLine) {
-                            Text(
-                                text = "Recent",
-                                color = colorScheme.keyForeground.copy(alpha = 0.6f),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
-                            )
+                key(currentFilter) {
+                    val filterKey = if (currentFilter == ClipboardFilter.PINNED) {
+                        ClipboardScrollPositionStore.FILTER_PINNED
+                    } else {
+                        ClipboardScrollPositionStore.FILTER_ALL
+                    }
+                    val totalGridItems = ClipboardScrollPositionStore.computeGridItemCount(
+                        showRecentSection = currentFilter == ClipboardFilter.ALL,
+                        recentCount = recentClips.size,
+                        pinnedCount = pinnedClips.size
+                    )
+                    val initialPosition = remember(filterKey, scrollPositionStore) {
+                        scrollPositionStore.resolveForItemCount(filterKey, totalGridItems)
+                    }
+                    val gridState = rememberLazyStaggeredGridState(
+                        initialFirstVisibleItemIndex = initialPosition.firstVisibleItemIndex,
+                        initialFirstVisibleItemScrollOffset = initialPosition.firstVisibleItemScrollOffset
+                    )
+
+                    LaunchedEffect(gridState, filterKey, scrollPositionStore) {
+                        snapshotFlow {
+                            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                        }.collect { (index, offset) ->
+                            scrollPositionStore.save(filterKey, index, offset)
                         }
-                        items(recentClips, key = { it.id }) { entry ->
-                            ClipboardCard(
-                                entry = entry,
-                                onClick = { onClipClick(entry) },
-                                onLongClick = { previewEntry = entry },
-                                onTogglePin = { onTogglePin(entry) },
-                                imageFile = imageFile(entry),
-                                isCompact = isCompact
+                    }
+
+                    DisposableEffect(gridState, filterKey, scrollPositionStore) {
+                        onDispose {
+                            scrollPositionStore.save(
+                                filterKey,
+                                gridState.firstVisibleItemIndex,
+                                gridState.firstVisibleItemScrollOffset
                             )
                         }
                     }
 
-                    // Pinned section SECOND (below)
-                    if (pinnedClips.isNotEmpty()) {
-                        item(span = StaggeredGridItemSpan.FullLine) {
-                            Text(
-                                text = "Pinned",
-                                color = colorScheme.accentColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
-                            )
+                    LazyVerticalStaggeredGrid(
+                        state = gridState,
+                        columns = StaggeredGridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+                        verticalItemSpacing = gridSpacing,
+                        contentPadding = PaddingValues(bottom = 8.dp, top = 2.dp)
+                    ) {
+                        // Recent section FIRST (above)
+                        if (currentFilter == ClipboardFilter.ALL && recentClips.isNotEmpty()) {
+                            item(key = "header_recent", span = StaggeredGridItemSpan.FullLine) {
+                                Text(
+                                    text = "Recent",
+                                    color = panelFg.copy(alpha = 0.65f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(recentClips, key = { it.id }) { entry ->
+                                ClipboardCard(
+                                    entry = entry,
+                                    onClick = { onClipClick(entry) },
+                                    onLongClick = { previewEntry = entry },
+                                    onTogglePin = { onTogglePin(entry) },
+                                    imageFile = imageFile(entry),
+                                    isCompact = isCompact
+                                )
+                            }
                         }
-                        items(pinnedClips, key = { it.id }) { entry ->
-                            ClipboardCard(
-                                entry = entry,
-                                onClick = { onClipClick(entry) },
-                                onLongClick = { previewEntry = entry },
-                                onTogglePin = { onTogglePin(entry) },
-                                imageFile = imageFile(entry),
-                                isCompact = isCompact
-                            )
+
+                        // Pinned section SECOND (below)
+                        if (pinnedClips.isNotEmpty()) {
+                            item(key = "header_pinned", span = StaggeredGridItemSpan.FullLine) {
+                                Text(
+                                    text = "Pinned",
+                                    color = colorScheme.accentColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(pinnedClips, key = { it.id }) { entry ->
+                                ClipboardCard(
+                                    entry = entry,
+                                    onClick = { onClipClick(entry) },
+                                    onLongClick = { previewEntry = entry },
+                                    onTogglePin = { onTogglePin(entry) },
+                                    imageFile = imageFile(entry),
+                                    isCompact = isCompact
+                                )
+                            }
                         }
                     }
                 }
@@ -399,8 +471,8 @@ fun ClipboardPanelView(
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(18.dp))
-                            .background(colorScheme.keyBackground)
-                            .border(BorderStroke(1.dp, Color(0x26FFFFFF)), RoundedCornerShape(18.dp))
+                            .background(surfaceCardBg)
+                            .border(BorderStroke(1.dp, surfaceCardBorder), RoundedCornerShape(18.dp))
                             .padding(if (isCompact) 10.dp else 12.dp)
                     ) {
                         Column(
@@ -418,7 +490,7 @@ fun ClipboardPanelView(
                             } else {
                                 Text(
                                     text = entry.text,
-                                    color = colorScheme.keyForeground,
+                                    color = surfaceCardFg,
                                     fontSize = 14.sp,
                                     lineHeight = 19.sp
                                 )
@@ -451,10 +523,10 @@ fun ClipboardPanelView(
                             },
                             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = colorScheme.keyBackground,
-                                contentColor = colorScheme.keyForeground
+                                containerColor = surfaceCardBg,
+                                contentColor = surfaceCardFg
                             ),
-                            border = BorderStroke(1.dp, Color(0x26FFFFFF)),
+                            border = BorderStroke(1.dp, surfaceCardBorder),
                             contentPadding = actionContentPadding,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -467,7 +539,7 @@ fun ClipboardPanelView(
                                 Icon(
                                     imageVector = Icons.Outlined.ContentPaste,
                                     contentDescription = null,
-                                    tint = colorScheme.keyForeground,
+                                    tint = surfaceCardFg,
                                     modifier = Modifier.size(actionIconSize)
                                 )
                                 Spacer(modifier = Modifier.width(if (isCompact) 4.dp else 6.dp))
@@ -478,7 +550,7 @@ fun ClipboardPanelView(
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = colorScheme.keyForeground
+                                    color = surfaceCardFg
                                 )
                             }
                         }
@@ -492,10 +564,10 @@ fun ClipboardPanelView(
                                 },
                                 shape = RoundedCornerShape(6.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = colorScheme.keyBackground,
-                                    contentColor = colorScheme.keyForeground
+                                    containerColor = surfaceCardBg,
+                                    contentColor = surfaceCardFg
                                 ),
-                                border = BorderStroke(1.dp, Color(0x26FFFFFF)),
+                                border = BorderStroke(1.dp, surfaceCardBorder),
                                 contentPadding = actionContentPadding,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -508,7 +580,7 @@ fun ClipboardPanelView(
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
                                         contentDescription = null,
-                                        tint = colorScheme.keyForeground,
+                                        tint = surfaceCardFg,
                                         modifier = Modifier.size(actionIconSize)
                                     )
                                     Spacer(modifier = Modifier.width(if (isCompact) 4.dp else 6.dp))
@@ -519,7 +591,7 @@ fun ClipboardPanelView(
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
-                                        color = colorScheme.keyForeground
+                                        color = surfaceCardFg
                                     )
                                 }
                             }
@@ -533,10 +605,10 @@ fun ClipboardPanelView(
                             },
                             shape = RoundedCornerShape(6.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = colorScheme.keyBackground,
-                                contentColor = colorScheme.keyForeground
+                                containerColor = surfaceCardBg,
+                                contentColor = surfaceCardFg
                             ),
-                            border = BorderStroke(1.dp, Color(0x26FFFFFF)),
+                            border = BorderStroke(1.dp, surfaceCardBorder),
                             contentPadding = actionContentPadding,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -549,7 +621,7 @@ fun ClipboardPanelView(
                                 Icon(
                                     imageVector = if (entry.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                                     contentDescription = null,
-                                    tint = if (entry.isPinned) colorScheme.accentColor else colorScheme.keyForeground,
+                                    tint = if (entry.isPinned) colorScheme.accentColor else surfaceCardFg,
                                     modifier = Modifier.size(actionIconSize)
                                 )
                                 Spacer(modifier = Modifier.width(if (isCompact) 4.dp else 6.dp))
@@ -560,7 +632,7 @@ fun ClipboardPanelView(
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = colorScheme.keyForeground
+                                    color = surfaceCardFg
                                 )
                             }
                         }
@@ -573,10 +645,10 @@ fun ClipboardPanelView(
                             },
                             shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = colorScheme.keyBackground,
-                                contentColor = colorScheme.keyForeground
+                                containerColor = surfaceCardBg,
+                                contentColor = surfaceCardFg
                             ),
-                            border = BorderStroke(1.dp, Color(0x26FFFFFF)),
+                            border = BorderStroke(1.dp, surfaceCardBorder),
                             contentPadding = actionContentPadding,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -589,7 +661,7 @@ fun ClipboardPanelView(
                                 Icon(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = null,
-                                    tint = colorScheme.keyForeground,
+                                    tint = surfaceCardFg,
                                     modifier = Modifier.size(actionIconSize)
                                 )
                                 Spacer(modifier = Modifier.width(if (isCompact) 4.dp else 6.dp))
@@ -600,7 +672,7 @@ fun ClipboardPanelView(
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = colorScheme.keyForeground
+                                    color = surfaceCardFg
                                 )
                             }
                         }
@@ -623,6 +695,8 @@ private fun ClipboardCard(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = KiebordTheme.colorScheme
+    val cardBg = colorScheme.effectiveToolbarChipBackground
+    val cardFg = colorScheme.effectiveToolbarChipForeground
 
     if (entry.isImage) {
         Box(
@@ -630,8 +704,8 @@ private fun ClipboardCard(
                 .fillMaxWidth()
                 .height(120.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(colorScheme.keyBackground)
-                .border(BorderStroke(1.dp, Color(0x18FFFFFF)), RoundedCornerShape(14.dp))
+                .background(cardBg)
+                .border(BorderStroke(1.dp, cardFg.copy(alpha = 0.14f)), RoundedCornerShape(14.dp))
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
         ) {
             ClipboardImage(file = imageFile, maxDim = 400, crop = true, modifier = Modifier.fillMaxSize())
@@ -661,8 +735,8 @@ private fun ClipboardCard(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 54.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(colorScheme.keyBackground)
-            .border(BorderStroke(1.dp, Color(0x18FFFFFF)), RoundedCornerShape(14.dp))
+            .background(cardBg)
+            .border(BorderStroke(1.dp, cardFg.copy(alpha = 0.14f)), RoundedCornerShape(14.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -680,7 +754,7 @@ private fun ClipboardCard(
         ) {
             Text(
                 text = entry.text,
-                color = colorScheme.keyForeground,
+                color = cardFg,
                 fontSize = 13.sp,
                 lineHeight = 17.sp,
                 maxLines = 5,
@@ -715,7 +789,7 @@ private fun ClipboardCard(
             Icon(
                 imageVector = if (entry.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                 contentDescription = if (entry.isPinned) "Unpin" else "Pin",
-                tint = if (entry.isPinned) colorScheme.accentColor else colorScheme.keyForeground.copy(alpha = 0.4f),
+                tint = if (entry.isPinned) colorScheme.accentColor else cardFg.copy(alpha = 0.48f),
                 modifier = Modifier.size(15.dp)
             )
         }

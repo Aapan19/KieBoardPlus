@@ -312,6 +312,12 @@ class KiebordService : InputMethodService() {
     private val symbolModeAutoReturn = SymbolModeAutoReturnState()
     private var colorScheme by mutableStateOf(KeyboardColorScheme.DefaultDark)
     private var navBarInsetBottomPx by mutableIntStateOf(0)
+    private var inputComposeView: ComposeView? = null
+    private var isImeWindowVisible: Boolean = false
+    private var lastNavBarInsetOrientation: Int = Configuration.ORIENTATION_UNDEFINED
+    private var lastAppliedNavWindowHash: Int = 0
+    private var lastAppliedNavBarColorArgb: Int? = null
+    private var lastAppliedLightNavBars: Boolean? = null
     private var activeSuggestions by mutableStateOf<List<SuggestionCandidate>>(emptyList())
     private lateinit var clipboardManager: SandboxedClipboardManager
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
@@ -409,6 +415,11 @@ class KiebordService : InputMethodService() {
     private lateinit var hardwareKeyboardDetector: HardwareKeyboardDetector
     private var isHardwareKeyboardConnected by mutableStateOf(false)
     private var hardwareForceExpandSoftKeyboard by mutableStateOf(false)
+    private var lastSessionPackageName: String? = null
+    private var lastSessionFieldId: Int = 0
+    private var lastSessionInputClass: Int = -1
+    private var lastSessionIsPassword: Boolean = false
+    private var lastSessionInitWasSameEditorRestart: Boolean = false
     private var sessionInitializedInOnStartInput: Boolean = false
     private var hardwareKeyProcessorInstance: HardwareKeyEventProcessor? = null
 
@@ -544,6 +555,8 @@ class KiebordService : InputMethodService() {
         super.onCreate()
         preferencesRepo = KiebordPreferencesRepository.getInstance(this)
         layoutRepo = LayoutRepository.getInstance(this)
+        layoutRepo.onLayoutsChanged = { com.codepotro.borno.theme.PerKeyReferenceLayouts.notifyChanged() }
+        com.codepotro.borno.theme.PerKeyReferenceLayouts.registerProvider { layoutRepo.getAllLoadedLayouts() }
         languagePackRepo = LanguagePackRepository.getInstance(this)
         clipboardManager = SandboxedClipboardManager.getInstance(this)
         try {
@@ -660,6 +673,7 @@ class KiebordService : InputMethodService() {
 
     private fun applyPreferences(prefs: KiebordPreferences) {
         preferencesState = prefs
+        userDictionaryRepo.updateLearnThreshold(prefs.learnedWordsMinOccurrences)
         clipboardManager.updateAutoDeletePolicy(
             enabled = prefs.autoDeleteRecentClips,
             durationHours = prefs.autoDeleteRecentClipsDurationHours
@@ -685,7 +699,7 @@ class KiebordService : InputMethodService() {
             lastShiftTapTime = 0L
             primaryAlphaLayout = targetPrimary
             ensureLayoutProcessorInitialized(targetPrimary)
-            if (!isSymbolsMode) {
+            if (!isSymbolsMode && !PredefinedLayouts.isNumberLayout(activeLayout.id)) {
                 activeLayout = targetPrimary
             }
             updateAutoCapitalizationState()
@@ -708,6 +722,11 @@ class KiebordService : InputMethodService() {
         if (KiebordPreferences.isAdaptiveTheme(preferencesState.theme)) {
             val isDark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             colorScheme = com.codepotro.borno.theme.ThemeRepository.getInstance(this).getColorScheme(preferencesState.theme, this, isDark = isDark)
+        }
+        if (newConfig.orientation != lastNavBarInsetOrientation) {
+            lastNavBarInsetOrientation = newConfig.orientation
+            navBarInsetBottomPx = 0
+            requestInputWindowInsets(postFollowUp = true)
         }
         syncNavigationBarAppearance()
     }
@@ -734,35 +753,75 @@ class KiebordService : InputMethodService() {
         return fallback
     }
 
+    private fun resolveNavBarBottomInsetPx(insets: WindowInsetsCompat): Int {
+        val visibleBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val stableBottom = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom
+            maxOf(visibleBottom, stableBottom)
+        } else {
+            visibleBottom
+        }
+        return resolved.coerceAtLeast(0)
+    }
+
+    private fun requestInputWindowInsets(postFollowUp: Boolean = false) {
+        val composeView = inputComposeView
+        val decorView = window?.window?.decorView
+        when {
+            composeView != null && composeView.isAttachedToWindow -> ViewCompat.requestApplyInsets(composeView)
+            decorView != null && decorView.isAttachedToWindow -> ViewCompat.requestApplyInsets(decorView)
+        }
+        if (postFollowUp) {
+            val postTarget: View = composeView ?: decorView ?: return
+            postTarget.post {
+                if (!isImeWindowVisible) return@post
+                val currentView = inputComposeView ?: window?.window?.decorView ?: return@post
+                if (currentView.isAttachedToWindow) {
+                    ViewCompat.requestApplyInsets(currentView)
+                }
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun syncNavigationBarAppearance(win: Window? = window?.window) {
+    private fun syncNavigationBarAppearance(win: Window? = window?.window, force: Boolean = false) {
         val targetWindow = win ?: return
         try {
-            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
-            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-
+            val targetColorArgb: Int
+            val targetLightNavBars: Boolean
             if (preferencesState.isFloatingMode && !isCompactHardwareBarMode()) {
-                targetWindow.navigationBarColor = android.graphics.Color.TRANSPARENT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    targetWindow.isNavigationBarContrastEnforced = false
-                }
+                targetColorArgb = android.graphics.Color.TRANSPARENT
                 val isSystemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = !isSystemDark
+                targetLightNavBars = !isSystemDark
             } else {
                 val navBgColor = resolveNavigationBarColor()
-                targetWindow.navigationBarColor = navBgColor.toArgb()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    targetWindow.isNavigationBarContrastEnforced = false
-                }
-                val isDarkNavBg = ThemeColorUtils.isColorDark(navBgColor)
-                WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = !isDarkNavBg
+                targetColorArgb = navBgColor.toArgb()
+                targetLightNavBars = !ThemeColorUtils.isColorDark(navBgColor)
             }
+
+            val winHash = System.identityHashCode(targetWindow)
+            if (!force &&
+                winHash == lastAppliedNavWindowHash &&
+                lastAppliedNavBarColorArgb == targetColorArgb &&
+                lastAppliedLightNavBars == targetLightNavBars
+            ) {
+                return
+            }
+
+            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
+            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            targetWindow.navigationBarColor = targetColorArgb
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                targetWindow.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                targetWindow.isNavigationBarContrastEnforced = false
+            }
+            WindowInsetsControllerCompat(targetWindow, targetWindow.decorView).isAppearanceLightNavigationBars = targetLightNavBars
+
+            lastAppliedNavWindowHash = winHash
+            lastAppliedNavBarColorArgb = targetColorArgb
+            lastAppliedLightNavBars = targetLightNavBars
         } catch (_: Exception) {}
     }
 
@@ -792,7 +851,7 @@ class KiebordService : InputMethodService() {
         super.onConfigureWindow(win, false, isCandidatesOnly)
         lifecycleOwner.attachToView(win.decorView)
         updateWindowLayoutForFloating(preferencesState.isFloatingMode)
-        syncNavigationBarAppearance(win)
+        syncNavigationBarAppearance(win, force = true)
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -838,12 +897,25 @@ class KiebordService : InputMethodService() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(lifecycleOwner))
             lifecycleOwner.attachToView(this)
         }
+        inputComposeView = composeView
+        lastNavBarInsetOrientation = resources.configuration.orientation
 
-        ViewCompat.setOnApplyWindowInsetsListener(composeView) { _, insets ->
-            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            navBarInsetBottomPx = nav.bottom.coerceAtLeast(0)
+        ViewCompat.setOnApplyWindowInsetsListener(composeView) { view, insets ->
+            val bottomPx = resolveNavBarBottomInsetPx(insets)
+            val orientation = resources.configuration.orientation
+            if (bottomPx > 0 || isImeWindowVisible || view.isShown || orientation != lastNavBarInsetOrientation) {
+                navBarInsetBottomPx = bottomPx
+                lastNavBarInsetOrientation = orientation
+            }
             insets
         }
+        composeView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                ViewCompat.requestApplyInsets(v)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        })
 
         composeView.setContent {
             val compactHardwareMode = isCompactHardwareBarMode()
@@ -851,6 +923,7 @@ class KiebordService : InputMethodService() {
                 updateWindowLayoutForFloating(preferencesState.isFloatingMode)
                 syncNavigationBarAppearance()
                 window?.window?.decorView?.requestLayout()
+                requestInputWindowInsets(postFollowUp = true)
             }
             androidx.compose.runtime.LaunchedEffect(colorScheme) {
                 syncNavigationBarAppearance()
@@ -1137,13 +1210,14 @@ class KiebordService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        isImeWindowVisible = true
         if (resetPanelsOnNextShow) {
             resetPanelsOnNextShow = false
             inputSessionId++
         }
         lifecycleOwner.onStart()
         syncNavigationBarAppearance()
-        window?.window?.decorView?.let { ViewCompat.requestApplyInsets(it) }
+        requestInputWindowInsets(postFollowUp = true)
         val info = currentEditorInfoState ?: currentInputEditorInfo
         if (!InputModeResolver.isPasswordField(info)) {
             clipboardManager.syncFromSystemClipboard(this)
@@ -1197,6 +1271,8 @@ class KiebordService : InputMethodService() {
     }
 
     override fun onWindowHidden() {
+        isImeWindowVisible = false
+        clearLastEditorSessionSignature()
         stopVoiceTypingSession()
         finishComposing()
         lastDeletedBatchState = null
@@ -1205,11 +1281,11 @@ class KiebordService : InputMethodService() {
         closeTranslatorSandbox()
         super.onWindowHidden()
         serviceScope.launch(Dispatchers.IO) { LearnedWordsAutoBackup.backupIfDue(applicationContext) }
-        navBarInsetBottomPx = 0
         lifecycleOwner.onStop()
     }
 
     override fun onFinishInput() {
+        clearLastEditorSessionSignature()
         stopVoiceTypingSession()
         finishComposing()
         symbolModeAutoReturn.reset()
@@ -1219,17 +1295,48 @@ class KiebordService : InputMethodService() {
         super.onFinishInput()
     }
 
+    private fun clearLastEditorSessionSignature() {
+        lastSessionPackageName = null
+        lastSessionFieldId = 0
+        lastSessionInputClass = -1
+        lastSessionIsPassword = false
+    }
+
+    private fun isSameEditorRestart(info: EditorInfo?, restarting: Boolean): Boolean {
+        if (!restarting || info == null || lastSessionInputClass == -1) return false
+        val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
+        val isPass = InputModeResolver.isPasswordField(info)
+        return info.packageName == lastSessionPackageName &&
+            info.fieldId == lastSessionFieldId &&
+            inputClass == lastSessionInputClass &&
+            isPass == lastSessionIsPassword
+    }
+
     private fun initializeInputSession(info: EditorInfo?, restarting: Boolean) {
         currentEditorInfoState = info
         lastDeletedBatchState = null
         val isPass = InputModeResolver.isPasswordField(info)
+        val inputType = info?.inputType ?: 0
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val numberLayout = PredefinedLayouts.resolveNumberLayout(inputClass, variation)
+
+        val sameEditorRestart = isSameEditorRestart(info, restarting)
+        lastSessionInitWasSameEditorRestart = sameEditorRestart
+        lastSessionPackageName = info?.packageName
+        lastSessionFieldId = info?.fieldId ?: 0
+        lastSessionInputClass = inputClass
+        lastSessionIsPassword = isPass
+
         if (PredefinedLayouts.isBornoEasy(activeLayout.id) && !isPass) {
             val before = currentInputConnection?.getTextBeforeCursor(10, 0)?.toString() ?: ""
             updateBornoEasyStateFromText(before)
         }
-        isSymbolsMode = false
-        returnNumberLayout = null
-        symbolModeAutoReturn.reset()
+        if (!sameEditorRestart) {
+            isSymbolsMode = false
+            returnNumberLayout = null
+            symbolModeAutoReturn.reset()
+        }
         if (!restarting) {
             shiftState = ShiftState.UNSHIFTED
             lastShiftTapTime = 0L
@@ -1252,22 +1359,21 @@ class KiebordService : InputMethodService() {
             primaryAlphaLayout = layoutRepo.getLayout(resolvedLayoutId)
         }
         ensureLayoutProcessorInitialized(primaryAlphaLayout)
-        val inputType = info?.inputType ?: 0
-        val inputClass = inputType and InputType.TYPE_MASK_CLASS
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        val numberLayout = PredefinedLayouts.resolveNumberLayout(inputClass, variation)
-        activeLayout = when {
-            numberLayout != null -> numberLayout
-            isPass && !isEnglishLayout(primaryAlphaLayout) -> {
-                val enLayout = layoutRepo.getLayout(KiebordPreferences.LAYOUT_EN_QWERTY)
-                ensureLayoutProcessorInitialized(enLayout)
-                enLayout
+        if (!sameEditorRestart) {
+            activeLayout = when {
+                numberLayout != null -> numberLayout
+                isPass && !isEnglishLayout(primaryAlphaLayout) -> {
+                    val enLayout = layoutRepo.getLayout(KiebordPreferences.LAYOUT_EN_QWERTY)
+                    ensureLayoutProcessorInitialized(enLayout)
+                    enLayout
+                }
+                else -> primaryAlphaLayout
             }
-            else -> primaryAlphaLayout
         }
-        if (!isPass) {
+        val isNumOrSym = PredefinedLayouts.isNumberLayout(activeLayout.id) || isSymbolsMode
+        if (!isPass && !isNumOrSym) {
             updateAutoCapitalizationState(currentInputConnection, info)
-        } else {
+        } else if (isPass) {
             shiftState = ShiftState.UNSHIFTED
         }
         getTransliterationManager().reset()
@@ -1289,7 +1395,7 @@ class KiebordService : InputMethodService() {
         selectionAnchor = null
         selectionCursor = null
         hardwareKeyProcessorInstance?.reset()
-        if (!isPass) {
+        if (!isPass && !isNumOrSym) {
             val recomposed = if (lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                 recomposeWordAtCursor(currentInputConnection, lastKnownSelStart, lastKnownSelEnd)
             } else {
@@ -1317,6 +1423,7 @@ class KiebordService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (translatorSandbox != null && !restarting) { translatorResetTick++; closeTranslatorSandbox() }
+        isImeWindowVisible = true
         if (!::voiceInputManager.isInitialized || !voiceInputManager.isListening) {
             voiceSessionTracker.reset()
         }
@@ -1335,11 +1442,14 @@ class KiebordService : InputMethodService() {
             lifecycleOwner.attachToView(decorView)
         }
         lifecycleOwner.onStart()
-        inputSessionId++
+        requestInputWindowInsets()
         if (!sessionInitializedInOnStartInput) {
             initializeInputSession(info, restarting)
         }
         sessionInitializedInOnStartInput = false
+        if (!lastSessionInitWasSameEditorRestart) {
+            inputSessionId++
+        }
     }
 
     override fun onUpdateSelection(
@@ -1575,6 +1685,11 @@ class KiebordService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isImeWindowVisible = false
+        inputComposeView = null
+        lastAppliedNavWindowHash = 0
+        lastAppliedNavBarColorArgb = null
+        lastAppliedLightNavBars = null
         try {
             userUnlockedReceiver?.let { unregisterReceiver(it) }
             userUnlockedReceiver = null
@@ -2102,7 +2217,7 @@ class KiebordService : InputMethodService() {
                 }
                 val initialShiftState = shiftState
                 val text = key.textToCommit(effectiveShift)
-                symbolModeAutoReturn.onCharacterTyped(isSymbolsMode && activeLayout.isSymbolsLayout(), text)
+                symbolModeAutoReturn.onCharacterTyped(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id), text)
 
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
@@ -2410,7 +2525,7 @@ class KiebordService : InputMethodService() {
                         } catch (_: Exception) {}
                     }
                     activeSuggestions = emptyList()
-                    symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+                    symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
                     return
                 }
 
@@ -2456,7 +2571,7 @@ class KiebordService : InputMethodService() {
                 val textBefore = ic.getTextBeforeCursor(16, 0)
                 val deleteLen = if (!textBefore.isNullOrEmpty()) EmojiSearchCatalog.getDeleteLengthBeforeCursor(textBefore) else 1
                 val deleted = ic.deleteSurroundingText(deleteLen, 0)
-                symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+                symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
                 if (deleted && lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                     lastKnownSelStart = (lastKnownSelStart - deleteLen).coerceAtLeast(0)
                     lastKnownSelEnd = lastKnownSelStart
@@ -2530,7 +2645,7 @@ class KiebordService : InputMethodService() {
             }
             KeyType.SPACE -> {
                 val shouldExitSymbolsOnSpace = symbolModeAutoReturn.shouldReturnToAlphaOnSpace(
-                    isSymbolsMode && activeLayout.isSymbolsLayout()
+                    isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id)
                 )
                 val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
                 val isPass = InputModeResolver.isPasswordField(editorInfo)
@@ -2980,7 +3095,7 @@ class KiebordService : InputMethodService() {
                 isNumberLayout = isNumLayout,
                 isDirectCommit = isPass || isNumLayout || InputModeResolver.isDirectCommit(editorInfo)
             )
-            symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout())
+            symbolModeAutoReturn.onDelete(isSymbolsMode && activeLayout.isSymbolsLayout() && !PredefinedLayouts.isNumberLayout(activeLayout.id))
             if (deletedCount > 0 && lastKnownSelStart >= 0 && lastKnownSelStart == lastKnownSelEnd) {
                 lastKnownSelStart = (lastKnownSelStart - deletedCount).coerceAtLeast(0)
                 lastKnownSelEnd = lastKnownSelStart

@@ -15,16 +15,15 @@ class UserDictionaryRepositoryTest {
     @Test
     fun testWordBelowThresholdIsNotLearned() {
         val repo = UserDictionaryRepository(tempFolder.root)
+        assertEquals(2, repo.getLearnThreshold())
 
-        // 1 to 3 occurrences should not be learned (transient candidate)
-        repeat(3) {
-            repo.recordWord("developer")
-            assertFalse(repo.isLearned("developer"))
-            assertTrue(repo.getCompletions("dev").isEmpty())
-            assertTrue(repo.getAllLearnedWords().isEmpty())
-        }
+        // 1 occurrence should not be learned (transient candidate under default threshold 2)
+        repo.recordWord("developer")
+        assertFalse(repo.isLearned("developer"))
+        assertTrue(repo.getCompletions("dev").isEmpty())
+        assertTrue(repo.getAllLearnedWords().isEmpty())
 
-        // Minimum 4 occurrences promotes to learned
+        // Minimum 2 occurrences promotes to learned
         repo.recordWord("developer")
         assertTrue(repo.isLearned("developer"))
         assertEquals(listOf("developer"), repo.getCompletions("dev"))
@@ -64,11 +63,9 @@ class UserDictionaryRepositoryTest {
     fun testLearnedBengaliBigrams() {
         val repo = UserDictionaryRepository(tempFolder.root)
 
-        // Record "নাম" following "আমার" 4 times to meet MIN_LEARN_OCCURRENCES
-        repeat(3) {
-            repo.recordWord("নাম", prevWord = "আমার")
-            assertTrue(repo.getNextWords("আমার").isEmpty()) // Not learned below 4 occurrences
-        }
+        // Record "নাম" following "আমার" 2 times to meet default threshold
+        repo.recordWord("নাম", prevWord = "আমার")
+        assertTrue(repo.getNextWords("আমার").isEmpty()) // Not learned below 2 occurrences
 
         repo.recordWord("নাম", prevWord = "আমার")
         val nextWords = repo.getNextWords("আমার")
@@ -215,15 +212,13 @@ class UserDictionaryRepositoryTest {
         val repo = UserDictionaryRepository(tempFolder.root)
         assertTrue(repo.learnedWordsFlow.value.isEmpty())
 
-        repeat(3) {
-            repo.recordWord("বাংলা")
-            assertTrue(repo.learnedWordsFlow.value.isEmpty())
-        }
+        repo.recordWord("বাংলা")
+        assertTrue(repo.learnedWordsFlow.value.isEmpty())
 
         repo.recordWord("বাংলা")
         assertEquals(listOf("বাংলা"), repo.learnedWordsFlow.value)
 
-        repeat(4) {
+        repeat(2) {
             repo.recordWord("hello")
         }
         assertTrue(repo.learnedWordsFlow.value.containsAll(listOf("বাংলা", "hello")))
@@ -233,5 +228,70 @@ class UserDictionaryRepositoryTest {
 
         repo.clearAll()
         assertTrue(repo.learnedWordsFlow.value.isEmpty())
+    }
+
+    @Test
+    fun testDynamicLearnThresholdUpdatesAndClamping() {
+        val repo = UserDictionaryRepository(tempFolder.root)
+
+        // Out-of-range clamping
+        repo.updateLearnThreshold(0)
+        assertEquals(UserDictionaryRepository.MIN_LEARN_THRESHOLD, repo.getLearnThreshold())
+        repo.updateLearnThreshold(99)
+        assertEquals(UserDictionaryRepository.MAX_LEARN_THRESHOLD, repo.getLearnThreshold())
+
+        // At threshold 5, 2 occurrences are not learned yet
+        repeat(2) {
+            repo.recordWord("codepotro", prevWord = "borno")
+        }
+        assertFalse(repo.isLearned("codepotro"))
+        assertTrue(repo.getCompletions("code").isEmpty())
+        assertTrue(repo.getNextWords("borno").isEmpty())
+        assertTrue(repo.learnedWordsFlow.value.isEmpty())
+
+        // Lowering threshold to 2 immediately promotes existing in-memory counts and updates flow
+        repo.updateLearnThreshold(2)
+        assertTrue(repo.isLearned("codepotro"))
+        assertEquals(listOf("codepotro"), repo.getCompletions("code"))
+        assertEquals(listOf("codepotro"), repo.getNextWords("borno"))
+        assertEquals(listOf("codepotro"), repo.learnedWordsFlow.value)
+
+        // Raising threshold to 4 hides it without erasing in-memory counts
+        repo.updateLearnThreshold(4)
+        assertFalse(repo.isLearned("codepotro"))
+        assertTrue(repo.learnedWordsFlow.value.isEmpty())
+
+        // Lowering back to 2 restores visibility immediately
+        repo.updateLearnThreshold(2)
+        assertTrue(repo.isLearned("codepotro"))
+        assertEquals(listOf("codepotro"), repo.learnedWordsFlow.value)
+
+        // Instant learning at threshold 1
+        repo.updateLearnThreshold(1)
+        repo.recordWord("instant")
+        assertTrue(repo.isLearned("instant"))
+        assertTrue(repo.learnedWordsFlow.value.contains("instant"))
+    }
+
+    @Test
+    fun testDiskReloadPreservesLowThresholdWordsBeforePreferenceSync() {
+        val writerRepo = UserDictionaryRepository(tempFolder.root)
+        writerRepo.updateLearnThreshold(1)
+        writerRepo.recordWord("singleuse", prevWord = "prefix", isGesture = true)
+        writerRepo.saveToDiskNow()
+
+        // New repository instance starts at default threshold 2 before DataStore emits 1
+        val readerRepo = UserDictionaryRepository(tempFolder.root)
+        readerRepo.loadFromDiskSync()
+
+        // Hidden while threshold is 2, but preserved in memory
+        assertFalse(readerRepo.isLearned("singleuse"))
+
+        // Once DataStore emits threshold 1, previously persisted word becomes immediately visible
+        readerRepo.updateLearnThreshold(1)
+        assertTrue(readerRepo.isLearned("singleuse"))
+        assertEquals(listOf("singleuse"), readerRepo.getNextWords("prefix"))
+        assertEquals(listOf("singleuse"), readerRepo.getLearnedGestureWords())
+        assertEquals(listOf("singleuse"), readerRepo.learnedWordsFlow.value)
     }
 }

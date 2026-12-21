@@ -7,6 +7,7 @@ import com.codepotro.borno.data.layout.PredefinedLayouts
 import com.codepotro.borno.data.prefs.KiebordPreferences
 import com.codepotro.borno.feature.ime.ui.toolbar.ToolbarAction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,6 +60,56 @@ class NumberPadToolbarTest {
             val commit = key?.textToCommit(ShiftState.UNSHIFTED)
             assertEquals("Key '$label' commit text must match its label for press-and-hold fallback", label, commit)
         }
+    }
+
+    @Test
+    fun testNumberPadKeysWithoutSecondaryKeysSuppressPopup() {
+        val layouts = listOf(
+            PredefinedLayouts.NumberPadExtended,
+            PredefinedLayouts.NumberPadNormal,
+            PredefinedLayouts.NumberPadDateTime,
+            PredefinedLayouts.NumberPadPhone
+        )
+        for (layout in layouts) {
+            val allKeys = layout.rows.flatMap { it.keys }
+            for (key in allKeys) {
+                val hasSecondary = key.moreKeys(ShiftState.UNSHIFTED).isNotEmpty()
+                val actual = shouldShowKeyPopup(
+                    key = key,
+                    shiftState = ShiftState.UNSHIFTED,
+                    showKeyPopups = true,
+                    isNumberLayout = true
+                )
+                assertEquals(
+                    "Layout '${layout.id}' key '${key.label}' popup should match hasSecondary=$hasSecondary",
+                    hasSecondary,
+                    actual
+                )
+            }
+        }
+        // Digits 1..9 in all numberpad layouts have no secondary keys and must not show popups
+        for (digit in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9")) {
+            val key = PredefinedLayouts.NumberPadExtended.rows.flatMap { it.keys }.first { it.label == digit }
+            assertFalse(
+                "Digit '$digit' in NumberPadExtended must not show popup",
+                shouldShowKeyPopup(key, ShiftState.UNSHIFTED, showKeyPopups = true, isNumberLayout = true)
+            )
+        }
+        val zeroExtended = PredefinedLayouts.NumberPadExtended.rows.flatMap { it.keys }.first { it.label == "0" }
+        assertFalse(
+            "Digit '0' in NumberPadExtended must not show popup",
+            shouldShowKeyPopup(zeroExtended, ShiftState.UNSHIFTED, showKeyPopups = true, isNumberLayout = true)
+        )
+        // Non-numberpad layouts must still show popups even when a key has no secondary keys
+        val plainCharKey = KeyDef("a", type = KeyType.CHARACTER)
+        assertTrue(
+            "Non-numberpad character keys without secondary keys must still show popups",
+            shouldShowKeyPopup(plainCharKey, ShiftState.UNSHIFTED, showKeyPopups = true, isNumberLayout = false)
+        )
+        assertFalse(
+            "Popups must stay disabled when user turns showKeyPopups off",
+            shouldShowKeyPopup(plainCharKey, ShiftState.UNSHIFTED, showKeyPopups = false, isNumberLayout = false)
+        )
     }
 }
 

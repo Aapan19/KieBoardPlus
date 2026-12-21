@@ -11,9 +11,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+
+@Serializable
+internal data class UserDictionaryPayload(
+    val version: Int = 1,
+    val words: Map<String, Int> = emptyMap(),
+    val bigrams: Map<String, Map<String, Int>> = emptyMap(),
+    val gestures: Map<String, Int> = emptyMap()
+)
 
 /**
  * Thread-safe, offline, zero-overhead user dictionary and n-gram learning repository.
@@ -36,6 +45,12 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var saveJob: Job? = null
 
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        encodeDefaults = true
+    }
+
     // In-memory data structures for O(1) instant querying
     // 1. Unigrams: word -> usage count
     private val wordFrequencies = ConcurrentHashMap<String, Int>()
@@ -46,8 +61,25 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
     // 3. Gesture committed words: word -> count
     private val gestureWords = ConcurrentHashMap<String, Int>()
 
+    @Volatile
+    private var minLearnOccurrences: Int = DEFAULT_LEARN_OCCURRENCES
+
     private val _learnedWordsFlow = MutableStateFlow<List<String>>(emptyList())
     val learnedWordsFlow: StateFlow<List<String>> = _learnedWordsFlow.asStateFlow()
+
+    fun getLearnThreshold(): Int = minLearnOccurrences
+
+    /**
+     * Updates the minimum number of times a word/bigram must be typed before being promoted
+     * to learned status. Refreshes [learnedWordsFlow] immediately without discarding in-memory counts.
+     */
+    fun updateLearnThreshold(occurrences: Int) {
+        val clamped = occurrences.coerceIn(MIN_LEARN_THRESHOLD, MAX_LEARN_THRESHOLD)
+        if (minLearnOccurrences != clamped) {
+            minLearnOccurrences = clamped
+            refreshLearnedWordsFlow()
+        }
+    }
 
     private fun refreshLearnedWordsFlow() {
         _learnedWordsFlow.value = getAllLearnedWords(limit = Int.MAX_VALUE)
@@ -69,7 +101,7 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
     /** The learned data that is also saved to disk (transient words are left out). */
     fun snapshot(): LearnedUsage {
         fun learned(map: Map<String, Int>) = map.filter { (word, count) ->
-            count >= MIN_LEARN_OCCURRENCES && word.length >= MIN_LEARN_LENGTH
+            count >= minLearnOccurrences && word.length >= MIN_LEARN_LENGTH
         }.toSortedMap()
         val bigrams = bigramFrequencies.entries
             .filter { it.key.length >= MIN_LEARN_LENGTH }
@@ -83,7 +115,7 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
     fun merge(usage: LearnedUsage) {
         fun mergeInto(target: ConcurrentHashMap<String, Int>, source: Map<String, Int>) {
             source.forEach { (word, count) ->
-                if (word.length in MIN_LEARN_LENGTH..MAX_WORD_LENGTH && count >= MIN_LEARN_OCCURRENCES) {
+                if (word.length in MIN_LEARN_LENGTH..MAX_WORD_LENGTH && count >= MIN_LEARN_THRESHOLD) {
                     target.merge(word, count.coerceAtMost(100_000)) { old, new -> maxOf(old, new) }
                 }
             }
@@ -102,12 +134,13 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
     /**
      * Records a committed, selected, or user-typed word to update frequencies and bigram pairs.
      * All in-memory updates complete instantaneously; disk writes are debounced and asynchronous.
-     * Words below MIN_LEARN_OCCURRENCES (< 4) are kept in memory as transient candidates and are only promoted
-     * to learned status upon reaching MIN_LEARN_OCCURRENCES (>= 4).
+     * Words below [minLearnOccurrences] (default 2) are kept in memory as transient candidates
+     * and are only promoted to learned status upon reaching [minLearnOccurrences].
      */
     fun recordWord(word: String, prevWord: String? = null, isGesture: Boolean = false) {
         val cleanWord = word.trim()
         if (cleanWord.length < MIN_LEARN_LENGTH || cleanWord.length > MAX_WORD_LENGTH) return
+        val threshold = minLearnOccurrences
 
         // 1. Increment unigram frequency
         var newWordCount = 0
@@ -141,23 +174,38 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
             }
         }
 
-        // Memory bounding: prune single-use transient entries if limits are exceeded
+        // Memory bounding: prune transient entries first, falling back to lowest-frequency entries
+        // so maps stay bounded even when threshold == 1.
         if (wordFrequencies.size > MAX_UNIGRAMS) {
-            val toRemove = wordFrequencies.entries.filter { it.value < MIN_LEARN_OCCURRENCES }.take(400)
-            toRemove.forEach { wordFrequencies.remove(it.key) }
+            val transientToRemove = wordFrequencies.entries.filter { it.value < threshold }.take(400)
+            if (transientToRemove.isNotEmpty()) {
+                transientToRemove.forEach { wordFrequencies.remove(it.key) }
+            } else {
+                wordFrequencies.entries
+                    .sortedBy { it.value }
+                    .take(400)
+                    .forEach { wordFrequencies.remove(it.key) }
+            }
         }
         if (bigramFrequencies.size > MAX_BIGRAM_PREVS) {
-            val toRemove = bigramFrequencies.entries.filter { prevEntry ->
-                prevEntry.value.values.all { it < MIN_LEARN_OCCURRENCES }
+            val transientToRemove = bigramFrequencies.entries.filter { prevEntry ->
+                prevEntry.value.values.all { it < threshold }
             }.take(300)
-            toRemove.forEach { bigramFrequencies.remove(it.key) }
+            if (transientToRemove.isNotEmpty()) {
+                transientToRemove.forEach { bigramFrequencies.remove(it.key) }
+            } else {
+                bigramFrequencies.entries
+                    .sortedBy { it.value.values.sum() }
+                    .take(300)
+                    .forEach { bigramFrequencies.remove(it.key) }
+            }
         }
 
         // Performance optimization: only schedule disk save if the word or bigram has reached
-        // the minimum learning threshold (>= 4 occurrences). Words below the threshold are kept
-        // in memory as transient candidates to avoid disk writes and CPU wakeups.
-        if (newWordCount >= MIN_LEARN_OCCURRENCES || newBigramCount >= MIN_LEARN_OCCURRENCES || newGestureCount >= MIN_LEARN_OCCURRENCES) {
-            if (newWordCount >= MIN_LEARN_OCCURRENCES || newGestureCount >= MIN_LEARN_OCCURRENCES) {
+        // the active learning threshold. Words below the threshold are kept in memory as transient
+        // candidates to avoid unnecessary disk writes and CPU wakeups.
+        if (newWordCount >= threshold || newBigramCount >= threshold || newGestureCount >= threshold) {
+            if (newWordCount >= threshold || newGestureCount >= threshold) {
                 refreshLearnedWordsFlow()
             }
             scheduleDebouncedSave()
@@ -169,12 +217,13 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
      */
     fun trimMemory(level: Int) {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
-            wordFrequencies.entries.removeIf { it.value < MIN_LEARN_OCCURRENCES }
+            val threshold = minLearnOccurrences
+            wordFrequencies.entries.removeIf { it.value < threshold }
             bigramFrequencies.values.forEach { nextMap ->
-                nextMap.entries.removeIf { it.value < MIN_LEARN_OCCURRENCES }
+                nextMap.entries.removeIf { it.value < threshold }
             }
             bigramFrequencies.entries.removeIf { it.value.isEmpty() }
-            gestureWords.entries.removeIf { it.value < MIN_LEARN_OCCURRENCES }
+            gestureWords.entries.removeIf { it.value < threshold }
 
             if (wordFrequencies.size > 1500) {
                 val topWords = wordFrequencies.entries
@@ -197,18 +246,19 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
 
     /**
      * Predicts learned subsequent words following [prevWord], sorted descending by learned frequency.
-     * Only returns words meeting MIN_LEARN_OCCURRENCES (>= 4) and MIN_LEARN_LENGTH (>= 3).
+     * Only returns words meeting [minLearnOccurrences] and MIN_LEARN_LENGTH (>= 3).
      * Guaranteed zero-allocation, sub-millisecond in-memory lookup.
      */
     fun getNextWords(prevWord: String, limit: Int = 5, filter: ((String) -> Boolean)? = null): List<String> {
         val cleanPrev = prevWord.trim().lowercase()
         if (cleanPrev.isEmpty()) return emptyList()
+        val threshold = minLearnOccurrences
 
         val nextMap = bigramFrequencies[cleanPrev] ?: return emptyList()
         return nextMap.entries
             .asSequence()
             .filter { entry ->
-                entry.value >= MIN_LEARN_OCCURRENCES &&
+                entry.value >= threshold &&
                 entry.key.length >= MIN_LEARN_LENGTH &&
                 (filter == null || filter(entry.key))
             }
@@ -220,12 +270,13 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
 
     /**
      * Retrieves learned words matching [prefix], sorted descending by usage frequency.
-     * Only returns words meeting MIN_LEARN_OCCURRENCES (>= 4) and MIN_LEARN_LENGTH (>= 3).
+     * Only returns words meeting [minLearnOccurrences] and MIN_LEARN_LENGTH (>= 3).
      * Enables frequently typed custom words to appear in suggestion strip.
      */
     fun getCompletions(prefix: String, limit: Int = 5, filter: ((String) -> Boolean)? = null): List<String> {
         val cleanPrefix = prefix.trim()
         if (cleanPrefix.isEmpty()) return emptyList()
+        val threshold = minLearnOccurrences
 
         val isLatin = cleanPrefix.all { it in 'a'..'z' || it in 'A'..'Z' }
         val searchPrefix = if (isLatin) cleanPrefix.lowercase() else cleanPrefix
@@ -233,7 +284,7 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
         return wordFrequencies.entries
             .asSequence()
             .filter { entry ->
-                entry.value >= MIN_LEARN_OCCURRENCES && entry.key.length >= MIN_LEARN_LENGTH && run {
+                entry.value >= threshold && entry.key.length >= MIN_LEARN_LENGTH && run {
                     val w = entry.key
                     val matches = if (isLatin) {
                         w.lowercase().startsWith(searchPrefix)
@@ -251,12 +302,13 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
 
     /**
      * Returns frequently gesture-committed words for boosting in gesture decoding.
-     * Only includes words meeting MIN_LEARN_OCCURRENCES (>= 4) and MIN_LEARN_LENGTH (>= 3).
+     * Only includes words meeting [minLearnOccurrences] and MIN_LEARN_LENGTH (>= 3).
      */
     fun getLearnedGestureWords(limit: Int = 20): List<String> {
+        val threshold = minLearnOccurrences
         return gestureWords.entries
             .asSequence()
-            .filter { it.value >= MIN_LEARN_OCCURRENCES && it.key.length >= MIN_LEARN_LENGTH }
+            .filter { it.value >= threshold && it.key.length >= MIN_LEARN_LENGTH }
             .sortedByDescending { it.value }
             .map { it.key }
             .take(limit)
@@ -264,15 +316,16 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
     }
 
     /**
-     * Checks if a word exists as a verified learned word (>= 4 occurrences, >= 3 characters).
+     * Checks if a word exists as a verified learned word (>= [minLearnOccurrences], >= 3 characters).
      */
     fun isLearned(word: String): Boolean {
         val clean = word.trim()
         if (clean.length < MIN_LEARN_LENGTH) return false
+        val threshold = minLearnOccurrences
         val count = wordFrequencies[clean] ?: 0
-        if (count >= MIN_LEARN_OCCURRENCES) return true
+        if (count >= threshold) return true
         val gCount = gestureWords[clean] ?: 0
-        return gCount >= MIN_LEARN_OCCURRENCES
+        return gCount >= threshold
     }
 
     /**
@@ -300,17 +353,19 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
     }
 
     /**
-     * Retrieves all verified learned words (typed or gestured at least 4 times, length >= 3), sorted descending by usage.
+     * Retrieves all verified learned words (typed or gestured at least [minLearnOccurrences] times, length >= 3),
+     * sorted descending by usage.
      */
     fun getAllLearnedWords(limit: Int = 100): List<String> {
+        val threshold = minLearnOccurrences
         val combined = HashMap<String, Int>()
         wordFrequencies.forEach { (w, count) ->
-            if (count >= MIN_LEARN_OCCURRENCES && w.length >= MIN_LEARN_LENGTH) {
+            if (count >= threshold && w.length >= MIN_LEARN_LENGTH) {
                 combined[w] = count
             }
         }
         gestureWords.forEach { (w, count) ->
-            if (count >= MIN_LEARN_OCCURRENCES && w.length >= MIN_LEARN_LENGTH) {
+            if (count >= threshold && w.length >= MIN_LEARN_LENGTH) {
                 combined.merge(w, count) { old, v -> old + v }
             }
         }
@@ -348,121 +403,112 @@ class UserDictionaryRepository internal constructor(private val baseDir: File) {
         }
     }
 
+    internal fun saveToDiskNow() {
+        saveToDisk()
+    }
+
     private fun saveToDisk() {
         try {
-            val root = JSONObject()
-            root.put("version", 1)
-
-            // Words
-            val wordsObj = JSONObject()
+            val threshold = minLearnOccurrences
+            val wordsMap = HashMap<String, Int>()
             wordFrequencies.forEach { (word, count) ->
-                if (count >= MIN_LEARN_OCCURRENCES && word.length >= MIN_LEARN_LENGTH) {
-                    wordsObj.put(word, count)
+                if (count >= threshold && word.length >= MIN_LEARN_LENGTH) {
+                    wordsMap[word] = count
                 }
             }
-            root.put("words", wordsObj)
 
-            // Bigrams
-            val bigramsObj = JSONObject()
+            val bigramsMap = HashMap<String, Map<String, Int>>()
             bigramFrequencies.forEach { (prev, nextMap) ->
                 if (prev.length >= MIN_LEARN_LENGTH) {
-                    val subObj = JSONObject()
+                    val subMap = HashMap<String, Int>()
                     nextMap.forEach { (next, count) ->
-                        if (count >= MIN_LEARN_OCCURRENCES && next.length >= MIN_LEARN_LENGTH) {
-                            subObj.put(next, count)
+                        if (count >= threshold && next.length >= MIN_LEARN_LENGTH) {
+                            subMap[next] = count
                         }
                     }
-                    if (subObj.length() > 0) {
-                        bigramsObj.put(prev, subObj)
+                    if (subMap.isNotEmpty()) {
+                        bigramsMap[prev] = subMap
                     }
                 }
             }
-            root.put("bigrams", bigramsObj)
 
-            // Gestures
-            val gesturesObj = JSONObject()
+            val gesturesMap = HashMap<String, Int>()
             gestureWords.forEach { (word, count) ->
-                if (count >= MIN_LEARN_OCCURRENCES && word.length >= MIN_LEARN_LENGTH) {
-                    gesturesObj.put(word, count)
+                if (count >= threshold && word.length >= MIN_LEARN_LENGTH) {
+                    gesturesMap[word] = count
                 }
             }
-            root.put("gestures", gesturesObj)
 
+            val payload = UserDictionaryPayload(
+                version = 1,
+                words = wordsMap,
+                bigrams = bigramsMap,
+                gestures = gesturesMap
+            )
             val tempFile = File(baseDir, "user_dict_data.json.tmp")
-            tempFile.writeText(root.toString())
+            tempFile.writeText(json.encodeToString(UserDictionaryPayload.serializer(), payload))
             if (tempFile.exists()) {
-                tempFile.renameTo(storageFile)
+                if (storageFile.exists()) {
+                    storageFile.delete()
+                }
+                if (!tempFile.renameTo(storageFile)) {
+                    tempFile.copyTo(storageFile, overwrite = true)
+                    tempFile.delete()
+                }
             }
         } catch (_: Throwable) {}
     }
 
     private fun loadFromDisk(): Job {
         return scope.launch {
-            try {
-                if (!storageFile.exists()) return@launch
-                val content = storageFile.readText()
-                if (content.isBlank()) return@launch
-
-                val root = JSONObject(content)
-
-                // Load words
-                val wordsObj = root.optJSONObject("words")
-                if (wordsObj != null) {
-                    val keys = wordsObj.keys()
-                    while (keys.hasNext()) {
-                        val word = keys.next()
-                        val count = wordsObj.optInt(word, 0)
-                        if (word.length >= MIN_LEARN_LENGTH && count >= MIN_LEARN_OCCURRENCES) {
-                            wordFrequencies[word] = count
-                        }
-                    }
-                }
-
-                // Load bigrams
-                val bigramsObj = root.optJSONObject("bigrams")
-                if (bigramsObj != null) {
-                    val prevKeys = bigramsObj.keys()
-                    while (prevKeys.hasNext()) {
-                        val prev = prevKeys.next()
-                        if (prev.length < MIN_LEARN_LENGTH) continue
-                        val subObj = bigramsObj.optJSONObject(prev)
-                        if (subObj != null) {
-                            val nextMap = ConcurrentHashMap<String, Int>()
-                            val nextKeys = subObj.keys()
-                            while (nextKeys.hasNext()) {
-                                val next = nextKeys.next()
-                                val count = subObj.optInt(next, 0)
-                                if (next.length >= MIN_LEARN_LENGTH && count >= MIN_LEARN_OCCURRENCES) {
-                                    nextMap[next] = count
-                                }
-                            }
-                            if (nextMap.isNotEmpty()) {
-                                bigramFrequencies[prev] = nextMap
-                            }
-                        }
-                    }
-                }
-
-                // Load gestures
-                val gesturesObj = root.optJSONObject("gestures")
-                if (gesturesObj != null) {
-                    val keys = gesturesObj.keys()
-                    while (keys.hasNext()) {
-                        val word = keys.next()
-                        val count = gesturesObj.optInt(word, 0)
-                        if (word.length >= MIN_LEARN_LENGTH && count >= MIN_LEARN_OCCURRENCES) {
-                            gestureWords[word] = count
-                        }
-                    }
-                }
-                refreshLearnedWordsFlow()
-            } catch (_: Throwable) {}
+            loadFromDiskSync()
         }
+    }
+
+    internal fun loadFromDiskSync() {
+        try {
+            if (!storageFile.exists()) return
+            val content = storageFile.readText()
+            if (content.isBlank()) return
+
+            val payload = json.decodeFromString(UserDictionaryPayload.serializer(), content)
+
+            // Load all valid persisted entries (count >= 1) so threshold updates applied
+            // asynchronously after startup never drop previously persisted counts.
+            for ((word, count) in payload.words) {
+                if (word.length >= MIN_LEARN_LENGTH && count >= MIN_LEARN_THRESHOLD) {
+                    wordFrequencies[word] = count
+                }
+            }
+
+            for ((prev, subMap) in payload.bigrams) {
+                if (prev.length < MIN_LEARN_LENGTH) continue
+                val nextMap = ConcurrentHashMap<String, Int>()
+                for ((next, count) in subMap) {
+                    if (next.length >= MIN_LEARN_LENGTH && count >= MIN_LEARN_THRESHOLD) {
+                        nextMap[next] = count
+                    }
+                }
+                if (nextMap.isNotEmpty()) {
+                    bigramFrequencies[prev] = nextMap
+                }
+            }
+
+            for ((word, count) in payload.gestures) {
+                if (word.length >= MIN_LEARN_LENGTH && count >= MIN_LEARN_THRESHOLD) {
+                    gestureWords[word] = count
+                }
+            }
+            refreshLearnedWordsFlow()
+        } catch (_: Throwable) {}
     }
 
     companion object {
         const val MIN_LEARN_LENGTH = 3
-        const val MIN_LEARN_OCCURRENCES = 4
+        const val MIN_LEARN_THRESHOLD = 1
+        const val MAX_LEARN_THRESHOLD = 5
+        const val DEFAULT_LEARN_OCCURRENCES = 2
+        const val MIN_LEARN_OCCURRENCES = DEFAULT_LEARN_OCCURRENCES
         private const val MAX_WORD_LENGTH = 64
         private const val MAX_UNIGRAMS = 4000
         private const val MAX_BIGRAM_PREVS = 3000

@@ -1,4 +1,4 @@
-﻿package com.codepotro.borno.feature.ime.ui
+package com.codepotro.borno.feature.ime.ui
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.codepotro.borno.common.model.KeyDef
 import com.codepotro.borno.common.model.ShiftState
 import com.codepotro.borno.data.layout.PredefinedLayouts
+import com.codepotro.borno.theme.PerKeyRowRole
 
 @Composable
 fun NumberRowBar(
@@ -46,6 +47,8 @@ fun NumberRowBar(
                 shiftState = ShiftState.UNSHIFTED,
                 rowIndex = -1,
                 keyIndex = keyIndex,
+                rowRole = PerKeyRowRole.NUMBER_ROW,
+                charKeyIndex = keyIndex,
                 showKeyBorders = showKeyBorders,
                 showKeyPopups = showKeyPopups,
                 showSecondaryKeys = false,

@@ -1,4 +1,4 @@
-﻿package com.codepotro.borno.feature.ime.ui
+package com.codepotro.borno.feature.ime.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -113,5 +113,27 @@ class MoreKeysLayoutHelperTest {
         val expectedRow0 = listOf(null, "&", "%", "+", "\"", "-", ":", "'", "@")
         val actualRow0 = result.grid[0].map { it?.let { idx -> items[idx] } }
         assertEquals(expectedRow0, actualRow0)
+    }
+
+    @Test
+    fun testQwertyCSecondaryCopyPlacesAccentLeftAndCopyRight() {
+        val items = listOf("'", "ACTION_COPY", "ç")
+        val result = MoreKeysLayoutHelper.computeLayout(
+            itemCount = items.size,
+            columnsHint = null,
+            anchorCenterX = 432f,
+            keyboardWidthPx = 1080f,
+            columnWidthPx = 108f
+        )
+
+        assertEquals(3, result.numColumns)
+        assertEquals(1, result.numRows)
+        assertEquals(1, result.leftKeys)
+        assertEquals(2, result.rightKeys)
+        assertEquals(0, result.defaultItemIndex)
+
+        // Visual order (left -> center -> right): ç, ', ACTION_COPY
+        val row = result.grid[0].map { items[it!!] }
+        assertEquals(listOf("ç", "'", "ACTION_COPY"), row)
     }
 }

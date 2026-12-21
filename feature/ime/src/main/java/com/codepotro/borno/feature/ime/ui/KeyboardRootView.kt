@@ -143,8 +143,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.codepotro.borno.theme.KiebordTheme
 import com.codepotro.borno.theme.KeyboardColorScheme
+import com.codepotro.borno.theme.PerKeyReferenceLayouts
+import com.codepotro.borno.theme.PerKeyRowRole
 import com.codepotro.borno.theme.ThemeColorUtils
 import com.codepotro.borno.theme.effectiveToolbarBackground
+import com.codepotro.borno.theme.effectiveToolbarChipBackground
+import com.codepotro.borno.theme.effectiveToolbarChipForeground
 import com.codepotro.borno.theme.effectiveToolbarForeground
 import com.codepotro.borno.feature.ime.clipboard.ClipboardEntry
 import com.codepotro.borno.feature.ime.clipboard.ScreenshotWatcher
@@ -182,6 +186,23 @@ fun resolveEffectiveKey(
         }
         else -> key
     }
+}
+
+fun shouldShowKeyPopup(
+    key: KeyDef,
+    shiftState: ShiftState,
+    showKeyPopups: Boolean,
+    isNumberLayout: Boolean,
+    includePrimaryShortcuts: Boolean = true,
+    primaryShortcutsSecondary: Boolean = true
+): Boolean {
+    if (!showKeyPopups) return false
+    if (!isNumberLayout) return true
+    return key.moreKeys(
+        shiftState,
+        includePrimaryShortcuts = includePrimaryShortcuts,
+        primaryShortcutsSecondary = primaryShortcutsSecondary
+    ).isNotEmpty()
 }
 
 val LocalResetOneShotShift = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -707,6 +728,14 @@ fun KeyboardRootView(
         } else null
     } else null
     val context = LocalContext.current
+    remember(context) {
+        if (!PerKeyReferenceLayouts.hasProvider) {
+            val repo = com.codepotro.borno.data.layout.LayoutRepository.getInstance(context)
+            repo.onLayoutsChanged = { PerKeyReferenceLayouts.notifyChanged() }
+            PerKeyReferenceLayouts.registerProvider { repo.getAllLoadedLayouts() }
+        }
+        true
+    }
     var isClipboardOpen by remember { mutableStateOf(false) }
     var undoActionPillState by remember { mutableStateOf<UndoRedoPillState?>(null) }
     val quickPasteClip = clipboardManager?.quickPasteClip
@@ -814,11 +843,11 @@ fun KeyboardRootView(
         shiftState
     }
     val isShiftActive = effectiveShiftState != ShiftState.UNSHIFTED
-    val isSymbolLayout = displayLayout.isSymbolsLayout()
+    val isSymbolLayout = displayLayout.isSymbolsLayout() && !isNumberLayout
     val isMoreSymbolsLayout = displayLayout.isMoreSymbolsLayout()
     val baseAlphaLayout = if (isSymbolLayout) (if (isSlidingSymbolMode) layout else primaryAlphaLayout) else displayLayout
 
-    val keyboardRows: List<KeyRow> = remember(displayLayout, baseAlphaLayout, showNumberRow, extraRowOverrides, isShiftActive, isBornoEasyKarMode, bornoEasyTypedCluster, showGlobeKey) {
+    val (keyboardRows, coreRowStartIndex) = remember(displayLayout, baseAlphaLayout, showNumberRow, extraRowOverrides, isShiftActive, isBornoEasyKarMode, bornoEasyTypedCluster, showGlobeKey) {
         val numberRow: List<KeyRow> = if (showNumberRow && !isNumberLayout && !isMoreSymbolsLayout) {
             val baseRow = displayLayout.numberRow
                 ?: (if (isSymbolLayout) baseAlphaLayout.numberRow else null)
@@ -844,10 +873,10 @@ fun KeyboardRootView(
             val firstRow = PredefinedLayouts.getBornoEasyFirstRow(isBornoEasyKarMode, bornoEasyTypedCluster)
             listOf(firstRow) + displayLayout.rows.drop(1)
         } else {
-            displayLayout.rows
+            displayLayout.resolveCoreRowsForAlpha(showNumberRow)
         }
         val allRows = numberRow + extraRowsToRender + coreRowsToRender
-        if (!showGlobeKey) {
+        val finalRows = if (!showGlobeKey) {
             allRows.map { row ->
                 if (row.keys.any { it.type == KeyType.SWITCH_LANGUAGE }) {
                     val removedWeight = row.keys.filter { it.type == KeyType.SWITCH_LANGUAGE }.sumOf { it.widthWeight.toDouble() }.toFloat()
@@ -868,6 +897,7 @@ fun KeyboardRootView(
         } else {
             allRows
         }
+        Pair(finalRows, numberRow.size + extraRowsToRender.size)
     }
 
     val isQwertyBasedLayout = displayLayout.isQwertyBased()
@@ -1624,11 +1654,13 @@ fun KeyboardRootView(
                             } else if (quickPasteClip != null) {
                                 val textToPaste = quickPasteClip.text
                                 val ellipsized = if (textToPaste.length > 20) textToPaste.take(20) + "…" else textToPaste
+                                val pillBg = colorScheme.effectiveToolbarChipBackground
+                                val pillFg = colorScheme.effectiveToolbarChipForeground
                                 Row(
                                     modifier = Modifier
                                         .height(pillHeight)
                                         .clip(CircleShape)
-                                        .background(colorScheme.keyBackground)
+                                        .background(pillBg)
                                         .clickable {
                                             onPasteClip(textToPaste)
                                             clipboardManager?.clearQuickPaste()
@@ -1641,12 +1673,12 @@ fun KeyboardRootView(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.Assignment,
                                         contentDescription = "Quick paste",
-                                        tint = colorScheme.effectiveToolbarForeground,
+                                        tint = pillFg,
                                         modifier = Modifier.size(pillIconSize)
                                     )
                                     Text(
                                         text = ellipsized,
-                                        color = colorScheme.effectiveToolbarForeground,
+                                        color = pillFg,
                                         fontSize = pillFontSize,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -1656,11 +1688,13 @@ fun KeyboardRootView(
                             } else if (undoActionPillState != null) {
                                 when (val state = undoActionPillState!!) {
                                     is UndoRedoPillState.CanUndo -> {
+                                        val undoBg = colorScheme.effectiveToolbarChipBackground
+                                        val undoFg = colorScheme.effectiveToolbarChipForeground
                                         Row(
                                             modifier = Modifier
                                                 .height(pillHeight)
                                                 .clip(CircleShape)
-                                                .background(colorScheme.keyBackground)
+                                                .background(undoBg)
                                                 .clickable {
                                                     if (state.isBatchDelete) {
                                                         onPasteClip(state.text)
@@ -1680,12 +1714,12 @@ fun KeyboardRootView(
                                             Icon(
                                                 painter = painterResource(id = R.drawable.ic_undo),
                                                 contentDescription = "Undo",
-                                                tint = colorScheme.keyForeground,
+                                                tint = undoFg,
                                                 modifier = Modifier.size(undoIconSize)
                                             )
                                             Text(
                                                 text = "Undo",
-                                                color = colorScheme.keyForeground,
+                                                color = undoFg,
                                                 fontSize = pillFontSize,
                                                 fontWeight = FontWeight.SemiBold
                                             )
@@ -1803,7 +1837,7 @@ fun KeyboardRootView(
                         val micBgColor = when {
                             isVoiceActive -> colorScheme.accentColor.copy(alpha = activeAlpha)
                             colorScheme.keyBackground.alpha < 0.85f -> colorScheme.containerBackground
-                            else -> colorScheme.keyBackground
+                            else -> colorScheme.effectiveToolbarChipBackground
                         }
                         Box(
                             modifier = Modifier
@@ -1857,8 +1891,8 @@ fun KeyboardRootView(
                         modifier = Modifier
                             .fillMaxSize()
                             .onGloballyPositioned { keyboardColumnCoords = it }
-                            .pointerInput(areKeysInteractive) {
-                                if (!areKeysInteractive) return@pointerInput
+                            .pointerInput(areKeysInteractive, displayLayout.id, keyboardRows) {
+                                if (!areKeysInteractive || displayLayout.id == "num_extended") return@pointerInput
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = true)
                                     if (moreKeysState != null) return@awaitEachGesture
@@ -2176,6 +2210,15 @@ fun KeyboardRootView(
                         val isBottomRow = rowIndex == keyboardRows.lastIndex
                         val isTopNumberRow = hasTopNumberRow && rowIndex == 0
                         val isMoreSymbolsTopRow = isMoreSymbolsLayout && showNumberRow && rowIndex == 0
+                        val rowRole = PerKeyRowRole.resolveForRow(
+                            rowIndex = rowIndex,
+                            rowKeys = row.keys,
+                            isTopNumberRow = isTopNumberRow,
+                            isBottomRow = isBottomRow,
+                            isNumberLayout = isNumberLayout,
+                            isSymbolLayout = isSymbolLayout,
+                            coreAlphaRowOffset = rowIndex - coreRowStartIndex
+                        )
                         val currentRowHeight = when {
                             isBottomRow -> bottomRowHeight
                             isTopNumberRow || isMoreSymbolsTopRow -> (50 * scaleFactor).dp
@@ -2204,6 +2247,7 @@ fun KeyboardRootView(
                             )
                         }
 
+                        var charIdx = 0
                         row.keys.forEachIndexed { keyIndex, key ->
                             val effectiveKey = resolveEffectiveKey(
                                 key = key,
@@ -2214,6 +2258,7 @@ fun KeyboardRootView(
                             )
 
                             val cellShiftState = if (isTopNumberRow) ShiftState.UNSHIFTED else effectiveShiftState
+                            val cellCharKeyIndex = if (effectiveKey.type == KeyType.CHARACTER) charIdx++ else -1
 
                             key("cell_${rowIndex}_$keyIndex") {
                                 KeycapView(
@@ -2222,13 +2267,22 @@ fun KeyboardRootView(
                                 actionKeyVisual = actionKeyVisual,
                                 rowIndex = rowIndex,
                                 keyIndex = keyIndex,
+                                rowRole = rowRole,
+                                charKeyIndex = cellCharKeyIndex,
                                 isBottomRow = isBottomRow,
                                 isSlidingSymbolMode = isSlidingSymbolMode,
                                 isSlidingShiftMode = isSlidingShiftMode,
                                 showKeyBorders = showKeyBorders,
                                 showKeyShadows = showKeyShadows,
                                 showSecondaryKeys = showSecondaryKeys && !isTopNumberRow,
-                                showKeyPopups = showKeyPopups,
+                                showKeyPopups = shouldShowKeyPopup(
+                                    key = effectiveKey,
+                                    shiftState = cellShiftState,
+                                    showKeyPopups = showKeyPopups,
+                                    isNumberLayout = isNumberLayout,
+                                    includePrimaryShortcuts = longPressPrimaryShortcutsEnabled,
+                                    primaryShortcutsSecondary = longPressPrimaryShortcutsSecondary
+                                ),
                                 compactGaps = isDisplayBornoEasy && !isBottomRow,
                                 isInteractive = areKeysInteractive,
                                 rowHeight = currentRowHeight,
@@ -2260,13 +2314,13 @@ fun KeyboardRootView(
                                 cursorTrackpadEnabled = cursorTrackpadEnabled,
                                 onFastDelete = onFastDelete,
                                 onSpacebarSwipeMove = { deltaX ->
-                                    if (n > 1) {
+                                    if (!isNumberLayout && n > 1) {
                                         isSpacebarSwiping = true
                                         spacebarSwipeDeltaX = deltaX
                                     }
                                 },
                                 onSpacebarSwipeEnd = { finalDeltaX ->
-                                    if (isSpacebarSwiping && n > 1) {
+                                    if (!isNumberLayout && isSpacebarSwiping && n > 1) {
                                         val newLayoutId = SpacebarLayoutSwipeHelper.resolveSwipeTargetLayoutId(
                                             effectiveLayoutList = effectiveLayoutList,
                                             activeAlphaLayoutId = activeAlphaLayoutId,
@@ -3836,7 +3890,12 @@ private fun NumberPadExtendedLayout(
                                 showKeyBorders = showKeyBorders,
                                 showKeyShadows = showKeyShadows,
                                 showSecondaryKeys = showSecondaryKeys,
-                                showKeyPopups = showKeyPopups,
+                                showKeyPopups = shouldShowKeyPopup(
+                                    key = key,
+                                    shiftState = ShiftState.UNSHIFTED,
+                                    showKeyPopups = showKeyPopups,
+                                    isNumberLayout = true
+                                ),
                                 compactGaps = false,
                                 isInteractive = areKeysInteractive,
                                 rowHeight = numberUpperRowHeight,
@@ -3893,7 +3952,12 @@ private fun NumberPadExtendedLayout(
                     showKeyBorders = showKeyBorders,
                     showKeyShadows = showKeyShadows,
                     showSecondaryKeys = showSecondaryKeys,
-                    showKeyPopups = showKeyPopups,
+                    showKeyPopups = shouldShowKeyPopup(
+                        key = effectiveKey,
+                        shiftState = ShiftState.UNSHIFTED,
+                        showKeyPopups = showKeyPopups,
+                        isNumberLayout = true
+                    ),
                     compactGaps = false,
                     isInteractive = areKeysInteractive,
                     rowHeight = bottomRowHeight,
