@@ -179,7 +179,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     val packs = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
     var lastError by remember { mutableStateOf("") }
-    var packTab by remember { mutableStateOf(if (MlKitTranslator.AVAILABLE) 0 else 1) } // 0 = ML Kit, 1 = Bergamot
+    var packTab by remember { mutableStateOf(if (MlKitTranslator.AVAILABLE || !BergamotTranslator.INCLUDED) 0 else 1) } // 0 = ML Kit, 1 = Bergamot
     val bPacks = remember { mutableStateMapOf<TranslatorLanguage, String>() } // "yes" "no" "busy"
     val bProgress = remember { mutableStateMapOf<TranslatorLanguage, Float>() }
     var bError by remember { mutableStateOf("") }
@@ -204,7 +204,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                 selected = if (engine == TranslatorEngine.AUTOMATIC) "Automatic (Default)" else engine.label,
                 options = TranslatorEngine.values().map { e ->
                     val ok = engineEnabled(settings, e)
-                    DropdownOption(if (e == TranslatorEngine.AUTOMATIC) "Automatic (Default)" else e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Not in the Lite edition" else if (e == TranslatorEngine.BERGAMOT) "Needs a 64-bit phone with Android 9 or newer" else "Add an API key first", ok)
+                    DropdownOption(if (e == TranslatorEngine.AUTOMATIC) "Automatic (Default)" else e.label, if (ok) null else if (e == TranslatorEngine.ML_KIT) "Only in the Full edition" else if (e == TranslatorEngine.BERGAMOT) (if (BergamotTranslator.INCLUDED) "Needs a 64-bit phone with Android 9 or newer" else "Only in the Full and Medium editions") else "Add an API key first", ok)
                 },
                 onSelect = { index ->
                     val e = TranslatorEngine.values().getOrNull(index)
@@ -249,7 +249,12 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
             }
         }
 
-        SettingsBox {
+        if (!MlKitTranslator.AVAILABLE && !BergamotTranslator.INCLUDED) {
+            SettingsBox {
+                SectionTitle("Offline translation", "This is the Lite edition: it has online engines only, which keeps the app small. Install the Medium edition (Bergamot) or the Full edition (ML Kit and Bergamot) for offline translation.")
+            }
+        } else {
+        if (BergamotTranslator.INCLUDED && MlKitTranslator.AVAILABLE) SettingsBox {
             SectionTitle("Offline language packs")
             TabRow(selectedTabIndex = packTab, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
                 Tab(selected = packTab == 0, onClick = { packTab = 0 }, text = { Text("ML Kit") })
@@ -307,7 +312,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
         if (packTab == 0) {
         if (!MlKitTranslator.AVAILABLE) {
             SettingsBox {
-                SectionTitle("Offline translation", "This is the Lite edition: ML Kit is not included, which keeps the app small. Use the Bergamot tab or install the Full edition to use ML Kit.")
+                SectionTitle("Offline translation", "This is the Medium edition: ML Kit is not included, which keeps the app small. Use Bergamot here or install the Full edition to use ML Kit.")
             }
         } else SettingsBox {
             SectionTitle("Offline language packs", "ML Kit needs a pack for each language to translate offline (about 30 MB each). English is built in.")
@@ -353,6 +358,7 @@ fun TranslatorSettingsScreen(onOpenApi: () -> Unit, onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
         }
         Spacer(Modifier.height(24.dp))

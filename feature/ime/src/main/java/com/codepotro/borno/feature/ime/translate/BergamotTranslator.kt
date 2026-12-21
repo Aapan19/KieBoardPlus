@@ -4,7 +4,9 @@ import android.content.Context
 
 /** Offline translation with Bergamot. Non-English pairs go through English (two steps). */
 object BergamotTranslator {
-    val AVAILABLE: Boolean get() = BergamotNative.isSupported
+    /** True when this edition (Full or Medium) contains the Bergamot engine. */
+    val INCLUDED: Boolean get() = com.codepotro.borno.feature.ime.BuildConfig.HAS_BERGAMOT
+    val AVAILABLE: Boolean get() = com.codepotro.borno.feature.ime.BuildConfig.HAS_BERGAMOT && BergamotNative.isSupported
 
     private const val MAX_LOADED = 2
     private val handles = LinkedHashMap<String, Long>(4, 0.75f, true)

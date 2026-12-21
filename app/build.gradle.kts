@@ -4,6 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The About page links follow the repository this app is built from (GitHub Actions sets GITHUB_REPOSITORY).
+val repoSlug = System.getenv("GITHUB_REPOSITORY")?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) } ?: "Aapan19/KieBoardPlus"
+
 android {
     namespace = "com.codepotro.borno.kiebord"
     compileSdk = 36
@@ -15,6 +18,7 @@ android {
         targetSdk = 36
         versionCode = 32
         versionName = "1.0.1"
+        buildConfigField("String", "REPO_SLUG", "\"$repoSlug\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -58,6 +62,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     androidResources {

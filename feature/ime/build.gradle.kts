@@ -4,8 +4,15 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Lite edition: build with -Plite=true to leave the offline ML Kit engine (about 15 MB) out of the APK.
-val liteEdition = project.hasProperty("lite")
+// Editions (build with -Pedition=full|medium|lite, default full):
+//   full   = ML Kit + Bergamot offline engines + online engines
+//   medium = Bergamot offline engine + online engines (no ML Kit)
+//   lite   = online engines only (no ML Kit, no Bergamot)
+val edition = (project.findProperty("edition") as String?) ?: if (project.hasProperty("lite")) "medium" else "full"
+require(edition in listOf("full", "medium", "lite")) { "edition must be full, medium or lite" }
+val hasMlKit = edition == "full"
+val hasBergamot = edition != "lite"
+val repoSlug = System.getenv("GITHUB_REPOSITORY")?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) } ?: "Aapan19/KieBoardPlus"
 
 android {
     namespace = "com.codepotro.borno.feature.ime"
@@ -15,10 +22,17 @@ android {
     defaultConfig {
         minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "HAS_BERGAMOT", hasBergamot.toString())
+        buildConfigField("String", "REPO_SLUG", "\"$repoSlug\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        if (!hasBergamot) jniLibs.excludes += "**/libbergamot_jni.so"
     }
 
     compileOptions {
@@ -33,7 +47,7 @@ android {
     sourceSets {
         named("main") {
             jniLibs.srcDirs("src/main/jniLibs")
-            java.srcDir(if (liteEdition) "src/lite/java" else "src/full/java")
+            java.srcDir(if (!hasMlKit) "src/lite/java" else "src/full/java")
         }
     }
 }
@@ -124,7 +138,7 @@ dependencies {
     implementation(libs.androidx.emoji2.emojipicker)
     implementation(libs.androidx.emoji2)
 
-    if (!liteEdition) implementation("com.google.mlkit:translate:17.0.3")
+    if (hasMlKit) implementation("com.google.mlkit:translate:17.0.3")
 
     testImplementation(libs.junit)
 }

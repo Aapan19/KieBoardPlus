@@ -18,6 +18,7 @@ on:
       - feature/kieboard-plus-sync
       - feature/clipboard-plus
       - feature/translator
+      - feature/editions
       - feature/size-reduction
   workflow_dispatch:
 
@@ -81,6 +82,13 @@ jobs:
           --tests "com.codepotro.borno.data.dictionary.LearnedWordsBackupTest"
           --tests "com.codepotro.borno.data.dictionary.BornoSuggestionChoiceRepositoryTest"
           --no-daemon
+
+      - name: Compile Medium and Lite editions
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+        run: |
+          ./gradlew :app:compileDebugKotlin -Pedition=medium --no-daemon
+          ./gradlew :app:compileDebugKotlin -Pedition=lite --no-daemon
 
       - name: Build Debug APK
         env:

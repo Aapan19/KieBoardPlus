@@ -59,10 +59,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.codepotro.borno.kiebord.R
 
-private const val GITHUB_REPO_URL = "https://github.com/Aapan19/KieBoardPlus"
-private const val GITHUB_ISSUES_URL = "https://github.com/Aapan19/KieBoardPlus/issues"
-private const val RELEASES_PAGE_URL = "https://github.com/Aapan19/KieBoardPlus/releases"
-private const val LATEST_RELEASE_API = "https://api.github.com/repos/Aapan19/KieBoardPlus/releases/latest"
+private val GITHUB_REPO_URL = "https://github.com/" + com.codepotro.borno.kiebord.BuildConfig.REPO_SLUG
+private val GITHUB_ISSUES_URL = "$GITHUB_REPO_URL/issues"
+private val RELEASES_PAGE_URL = "$GITHUB_REPO_URL/releases"
+private val LATEST_RELEASE_API = "https://api.github.com/repos/" + com.codepotro.borno.kiebord.BuildConfig.REPO_SLUG + "/releases/latest"
 private const val SUPPORT_URL = "https://jayed.me/support-kiebord"
 
 /** Result of asking GitHub for the newest release. */
