@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/clipboard-standalone
       - feature/borno-plus-cloud-debug-build
       - feature/borno-plus-phonetic-candidates
       - feature/word-backup

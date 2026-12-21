@@ -334,12 +334,13 @@ class KiebordService : InputMethodService() {
     private var translatorResetTick by mutableIntStateOf(0)
     private var translatorSandbox by androidx.compose.runtime.mutableStateOf<com.codepotro.borno.feature.ime.translate.TranslatorSandboxConnection?>(null)
     private var translationWritten = false
-    /** Id of the clipboard entry being edited, or null. While set, the sandbox box holds that entry's text. */
+    /** Id of the clipboard entry being edited, or null. While set, [clipboardEditBox] holds that entry's text. */
     private var clipboardEditEntryId by androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var clipboardEditBox by androidx.compose.runtime.mutableStateOf<com.codepotro.borno.feature.ime.clipboard.ClipboardEditConnection?>(null)
 
-    /** While the translator is open the keyboard types into a private box instead of the app's field. */
+    /** While the translator is open, or a clipboard entry is being edited, the keyboard types into a private box instead of the app's field. */
     override fun getCurrentInputConnection(): android.view.inputmethod.InputConnection? =
-        translatorSandbox ?: super.getCurrentInputConnection()
+        clipboardEditBox ?: translatorSandbox ?: super.getCurrentInputConnection()
 
     private fun startClipboardEdit(entry: com.codepotro.borno.feature.ime.clipboard.ClipboardEntry) {
         if (entry.isImage) return
@@ -348,31 +349,31 @@ class KiebordService : InputMethodService() {
         finishComposing()
         getTransliterationManager().reset()
         clearComposingState()
-        translationWritten = false
-        val box = com.codepotro.borno.feature.ime.translate.TranslatorSandboxConnection()
+        closeTranslatorSandbox()
+        val box = com.codepotro.borno.feature.ime.clipboard.ClipboardEditConnection()
         box.setText(entry.text)
-        translatorSandbox = box
+        clipboardEditBox = box
         clipboardEditEntryId = entry.id
     }
 
     private fun finishClipboardEdit(save: Boolean) {
         val id = clipboardEditEntryId ?: return
-        val box = translatorSandbox
+        val box = clipboardEditBox
         if (save && box != null) {
             val newText = box.snapshotText()
             com.codepotro.borno.feature.ime.clipboard.SandboxedClipboardManager.getInstance(applicationContext).updateClipText(id, newText)
         }
         clipboardEditEntryId = null
-        translatorSandbox = null
+        clipboardEditBox = null
         getTransliterationManager().reset()
         clearComposingState()
     }
 
     private fun setTranslatorActive(active: Boolean) {
         // The edit box owns the private input while a clipboard entry is being edited.
-        if (clipboardEditEntryId != null) return
+        if (clipboardEditBox != null) return
         if (active) {
-            if (translatorSandbox != null) return
+            if (translatorSandbox != null || clipboardEditBox != null) return
             val info = currentEditorInfoState ?: currentInputEditorInfo
             if (InputModeResolver.isPasswordField(info)) return
             finishComposing()
@@ -387,7 +388,6 @@ class KiebordService : InputMethodService() {
 
     private fun closeTranslatorSandbox() {
         if (translatorSandbox == null) return
-        if (clipboardEditEntryId != null) { finishClipboardEdit(save = false); return }
         translatorSandbox = null
         getTransliterationManager().reset()
         clearComposingState()
@@ -1062,6 +1062,13 @@ class KiebordService : InputMethodService() {
                     onTranslatorSourceLanguage = ::switchLayoutForLanguage,
                     onOpenTranslatorSettings = ::openTranslatorSettings,
                     translatorResetTick = translatorResetTick,
+                    clipboardEditText = { clipboardEditBox?.shownText.orEmpty() },
+                    clipboardEditCursor = { clipboardEditBox?.shownCursor ?: 0 },
+                    onClipboardEditCursorMove = { pos ->
+                        getTransliterationManager().reset()
+                        clearComposingState()
+                        clipboardEditBox?.moveCursor(pos)
+                    },
                     clipboardEditActive = clipboardEditEntryId != null,
                     onStartClipboardEdit = ::startClipboardEdit,
                     onSaveClipboardEdit = { finishClipboardEdit(save = true) },
@@ -1279,6 +1286,7 @@ class KiebordService : InputMethodService() {
         resetPanelsOnNextShow = true
         translatorResetTick++
         closeTranslatorSandbox()
+        finishClipboardEdit(save = false)
         super.onWindowHidden()
         serviceScope.launch(Dispatchers.IO) { LearnedWordsAutoBackup.backupIfDue(applicationContext) }
         lifecycleOwner.onStop()
@@ -1423,6 +1431,7 @@ class KiebordService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (translatorSandbox != null && !restarting) { translatorResetTick++; closeTranslatorSandbox() }
+        if (clipboardEditBox != null && !restarting) finishClipboardEdit(save = false)
         isImeWindowVisible = true
         if (!::voiceInputManager.isInitialized || !voiceInputManager.isListening) {
             voiceSessionTracker.reset()
