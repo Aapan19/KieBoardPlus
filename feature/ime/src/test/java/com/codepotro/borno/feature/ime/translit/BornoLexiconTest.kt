@@ -155,6 +155,25 @@ class BornoLexiconTest {
         assertEquals("জাপান", index.primary("japan"))
     }
 
+
+    @Test
+    fun curatedPronunciationOverridesKeepAllExpectedCandidatesInOrder() {
+        val index = BornoLexiconIndex()
+        index.addBanglishMapping("ri", "রি")
+        index.addBanglishMapping("ri", "ঋল")
+        index.setBanglishCandidates("ri", listOf("ঋ", "রি", "রী"))
+        index.setBanglishCandidates("release", listOf("রিলিজ"))
+        index.setBanglishCandidates("ekoi", listOf("একই"))
+        index.setBanglishCandidates("tintai", listOf("তিনটাই"))
+
+        assertEquals(listOf("ঋ", "রি", "রী"), index.lookup("ri"))
+        assertEquals("ঋ", index.primary("ri"))
+        assertEquals(listOf("রিলিজ"), index.lookup("release"))
+        assertEquals("রিলিজ", index.primary("release"))
+        assertEquals(listOf("একই"), index.lookup("ekoi"))
+        assertEquals(listOf("তিনটাই"), index.lookup("tintai"))
+    }
+
     @Test
     fun mappingParserSkipsCommentsAndMalformedRows() {
         assertNull(BornoLexicon.parseMappingLine("# comment"))
