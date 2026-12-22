@@ -4495,8 +4495,16 @@ class KiebordService : InputMethodService() {
                 // engine's single live transliteration when a key has an explicit
                 // candidate order (e.g. release, ekoi, tintai, ri).
                 val primaryWord = if (isBornoPlus) {
-                    BornoLexicon.primary(raw)?.takeIf { !containsLatinText(it) }
+                    val resolved = BornoLexicon.primary(raw)?.takeIf { !containsLatinText(it) }
                         ?: translit.takeIf { it.isNotEmpty() && !containsLatinText(it) }.orEmpty()
+                    // A lowercase word-initial "ri" is normally রি in Bangla words.
+                    // Keep the engine's ঋ-form as a later alternative instead of
+                    // allowing it to become the default for every ri-prefixed word.
+                    if (!typingEnglish && raw.startsWith("ri") && resolved.startsWith("ঋ")) {
+                        "রি" + resolved.drop(1)
+                    } else {
+                        resolved
+                    }
                 } else {
                     translit.takeIf { it.isNotEmpty() && !containsLatinText(it) }.orEmpty()
                 }
@@ -4564,6 +4572,14 @@ class KiebordService : InputMethodService() {
                             )
                         )
                     }
+                }
+
+                // Preserve the native ঋ interpretation as a selectable alternative
+                // whenever the general word-initial ri rule promotes রি.
+                if (isBornoPlus && !typingEnglish && raw.startsWith("ri") &&
+                    translit.startsWith("ঋ") && list.none { it.text == translit }
+                ) {
+                    list.add(SuggestionCandidate(text = translit, isPrimary = false, rawInput = raw))
                 }
 
                 val personalShortcuts = if (raw.isNotBlank()) {
@@ -4701,7 +4717,7 @@ class KiebordService : InputMethodService() {
                 }
 
                 insertEmojiSuggestions(list, raw)
-                activeSuggestions = filterAndMarkCandidates(list.take(12))
+                activeSuggestions = filterAndMarkCandidates(list.take(if (isBornoPlus) 16 else 12))
                 return
             } else if (composingBuffer.isEmpty()) {
                 val notInWord = if (knownNotInWord) {
