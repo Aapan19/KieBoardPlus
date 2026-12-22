@@ -166,8 +166,8 @@ object BornoLexicon {
             // dictionary rows cannot replace the intended Borno+ candidate order.
             val curatedCandidates = mapOf(
                 "release" to listOf("রিলিজ"),
-                "ri" to listOf("ঋ", "রি", "রী"),
-                "rI" to listOf("ঋ", "রি", "রী"),
+                "ri" to listOf("রি", "ঋ", "রী"),
+                "rI" to listOf("রি", "ঋ", "রী"),
                 "ekoi" to listOf("একই"),
                 "tintai" to listOf("তিনটাই"),
                 "tinTai" to listOf("তিনটাই"),
