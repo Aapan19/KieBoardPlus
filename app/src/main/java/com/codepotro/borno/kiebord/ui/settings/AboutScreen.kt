@@ -85,12 +85,26 @@ private fun isNewer(latest: String, current: String): Boolean {
     return false
 }
 
-private fun checkLatestRelease(current: String): UpdateResult = try {
+private fun checkLatestRelease(current: String): UpdateResult {
+    // Try GitHub's API first. It is limited per IP address, and phones on mobile data often share one,
+    // so when it refuses (403/429) or fails we fall back to the normal releases page redirect.
+    val api = try { checkViaApi(current) } catch (e: Exception) { null }
+    if (api != null) return api
+    return try {
+        checkViaRedirect(current)
+    } catch (e: Exception) {
+        UpdateResult.Failed("Could not reach GitHub. Check your internet connection.")
+    }
+}
+
+/** Returns null when the API cannot be used right now (rate limit or other trouble). */
+private fun checkViaApi(current: String): UpdateResult? {
     val conn = (java.net.URL(LATEST_RELEASE_API).openConnection() as java.net.HttpURLConnection).apply {
         connectTimeout = 10000; readTimeout = 15000
         setRequestProperty("Accept", "application/vnd.github+json")
+        setRequestProperty("User-Agent", "KieBoard-Plus-UpdateCheck")
     }
-    when (conn.responseCode) {
+    return when (conn.responseCode) {
         404 -> UpdateResult.NoRelease
         200 -> {
             val o = org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -98,10 +112,28 @@ private fun checkLatestRelease(current: String): UpdateResult = try {
             val url = o.optString("html_url").ifBlank { RELEASES_PAGE_URL }
             if (tag.isNotBlank() && isNewer(tag, current)) UpdateResult.Newer(tag, url) else UpdateResult.UpToDate
         }
-        else -> UpdateResult.Failed("GitHub answered with code ${conn.responseCode}")
+        else -> null
     }
-} catch (e: Exception) {
-    UpdateResult.Failed("Could not reach GitHub. Check your internet connection.")
+}
+
+/** github.com/OWNER/REPO/releases/latest redirects to .../releases/tag/<tag>; read the tag from that redirect. */
+private fun checkViaRedirect(current: String): UpdateResult {
+    val conn = (java.net.URL("$RELEASES_PAGE_URL/latest").openConnection() as java.net.HttpURLConnection).apply {
+        connectTimeout = 10000; readTimeout = 15000
+        instanceFollowRedirects = false
+        setRequestProperty("User-Agent", "KieBoard-Plus-UpdateCheck")
+    }
+    val code = conn.responseCode
+    val location = conn.getHeaderField("Location").orEmpty()
+    val marker = "/releases/tag/"
+    if (code in 300..399 && marker in location) {
+        val tag = java.net.URLDecoder.decode(location.substringAfter(marker).substringBefore('?').trim('/'), "UTF-8")
+        val url = "$RELEASES_PAGE_URL/tag/${location.substringAfter(marker).substringBefore('?').trim('/')}"
+        return if (tag.isNotBlank() && isNewer(tag, current)) UpdateResult.Newer(tag, url) else UpdateResult.UpToDate
+    }
+    // No release published yet: GitHub shows the releases page instead of redirecting.
+    return if (code == 200 || code == 404 || (code in 300..399)) UpdateResult.NoRelease
+    else UpdateResult.Failed("GitHub answered with code $code")
 }
 
 private data class OpenSourceLib(
