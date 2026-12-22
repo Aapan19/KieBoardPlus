@@ -20,7 +20,49 @@ pub struct BornoPhonetic;
 
 impl BornoPhonetic {
     pub fn convert(query: &str) -> String {
-        Self::convert_mode(query, false)
+        let converted = Self::convert_mode(query, false);
+        Self::word_initial_ri(query, converted)
+    }
+
+    /// Borno+ only: a word that starts with a lowercase "ri" is রি (র + ি) first, not ঋ.
+    /// The ঋ form stays available as the next suggestion.
+    fn word_initial_ri(input: &str, converted: String) -> String {
+        if input.starts_with("ri") {
+            if let Some(rest) = converted.strip_prefix('ঋ') {
+                return format!("রি{rest}");
+            }
+        }
+        converted
+    }
+
+    /// Borno+ only: orders the suggestions of a word starting with "ri" as
+    /// রি first, then ঋ, then রী, and ড়ি / ড়ী last.
+    fn order_word_initial_ri(input: &str, list: Vec<String>) -> Vec<String> {
+        if !input.starts_with("ri") {
+            return list;
+        }
+        let mut short_ri = Vec::new();
+        let mut rri = Vec::new();
+        let mut long_ri = Vec::new();
+        let mut rest = Vec::new();
+        for item in &list {
+            if let Some(tail) = item.strip_prefix('ঋ') {
+                short_ri.push(format!("রি{tail}"));
+                rri.push(item.clone());
+            } else if item.starts_with("রী") {
+                long_ri.push(item.clone());
+            } else {
+                rest.push(item.clone());
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        short_ri
+            .into_iter()
+            .chain(rri)
+            .chain(long_ri)
+            .chain(rest)
+            .filter(|c| seen.insert(c.clone()))
+            .collect()
     }
 
     pub fn convert_avro(query: &str) -> String {
@@ -1097,7 +1139,7 @@ impl BornoPhonetic {
     /// lowercase/uppercase and phonetic confusion points:
     /// ত|ট (t<->T), ে|া (e<->a), জ|য (j<->z), ন|ণ (n<->N), etc.
     pub fn suggest_transliterations(input: &str) -> Vec<String> {
-        Self::suggest_transliterations_mode(input, false)
+        Self::order_word_initial_ri(input, Self::suggest_transliterations_mode(input, false))
     }
 
     pub fn suggest_transliterations_avro(input: &str) -> Vec<String> {

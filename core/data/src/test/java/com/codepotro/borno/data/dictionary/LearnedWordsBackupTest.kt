@@ -27,6 +27,16 @@ class LearnedWordsBackupTest {
     }
 
     @Test
+    fun phoneticChoicesSurviveAndOldFilesStillLoad() {
+        val text = LearnedWordsBackup(phoneticChoices = mapOf("kono" to "কোনো")).encode()
+        assertEquals("কোনো", LearnedWordsBackup.decode(text)!!.phoneticChoices["kono"])
+        val old = """{"format":"kieboard-learned-words","version":1,"choices":{"a":"আ"}}"""
+        val decoded = LearnedWordsBackup.decode(old)!!
+        assertEquals("আ", decoded.choices["a"])
+        assertTrue(decoded.phoneticChoices.isEmpty())
+    }
+
+    @Test
     fun choiceMadeOnThisDeviceIsNotOverwritten() {
         val repo = BornoSuggestionChoiceRepository(folder.newFolder())
         repo.recordChoice("ko", "কো")
