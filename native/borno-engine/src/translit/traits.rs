@@ -22,7 +22,8 @@ pub fn get_phonetic_transliterator(layout_id: &str) -> Option<&'static (dyn Phon
     match layout_id {
         "bn_borno" => Some(crate::translit::borno_phonetic::get_borno_transliterator()),
         "bn_borno_phonetic" => Some(crate::translit::borno_phonetic_original::get_borno_transliterator()),
-        "bn_avro" => Some(crate::translit::borno_phonetic::get_avro_transliterator()),
+        // Avro and the original Borno Phonetic use the untouched upstream engine; only Borno+ (bn_borno) uses the enhanced one.
+        "bn_avro" => Some(crate::translit::borno_phonetic_original::get_avro_transliterator()),
         _ => None,
     }
 }

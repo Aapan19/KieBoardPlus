@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/orig-engines
       - feature/update-check-fallback
       - feature/clipboard-standalone
       - feature/borno-plus-cloud-debug-build

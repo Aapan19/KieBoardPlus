@@ -311,7 +311,7 @@ pub extern "system" fn Java_com_codepotro_borno_feature_ime_NativeEngine_transli
         let result = t.transliterate(&input_str);
         env.new_string(result).unwrap().into_raw()
     } else if translit::is_phonetic_layout(&layout) {
-        let result = BornoPhonetic::convert(&input_str);
+        let result = translit::borno_phonetic_original::BornoPhonetic::convert(&input_str);
         env.new_string(result).unwrap().into_raw()
     } else {
         env.new_string(input_str).unwrap().into_raw()
