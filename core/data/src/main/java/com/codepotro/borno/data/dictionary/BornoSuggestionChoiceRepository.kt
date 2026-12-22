@@ -23,15 +23,19 @@ internal data class BornoSuggestionChoicesPayload(
  * Repository that stores chosen suggestions for phonetic input sequences
  * in the Borno Phonetic layout.
  */
-class BornoSuggestionChoiceRepository internal constructor(private val baseDir: File) {
+class BornoSuggestionChoiceRepository internal constructor(
+    private val baseDir: File,
+    private val fileName: String = DEFAULT_FILE_NAME
+) {
 
-    constructor(context: Context) : this(
+    constructor(context: Context, fileName: String = DEFAULT_FILE_NAME) : this(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             val safe = if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext()
             safe.filesDir
         } else {
             context.filesDir
-        }
+        },
+        fileName
     )
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -47,7 +51,7 @@ class BornoSuggestionChoiceRepository internal constructor(private val baseDir: 
     private val reverseIndex = ConcurrentHashMap<String, MutableSet<String>>()
 
     private val storageFile: File by lazy {
-        File(baseDir, "borno_suggestion_choices.json")
+        File(baseDir, fileName)
     }
 
     init {
@@ -178,7 +182,7 @@ class BornoSuggestionChoiceRepository internal constructor(private val baseDir: 
             val payload = BornoSuggestionChoicesPayload(choices = HashMap(choices))
             val jsonString = json.encodeToString(BornoSuggestionChoicesPayload.serializer(), payload)
 
-            val tempFile = File(baseDir, "borno_suggestion_choices.json.tmp")
+            val tempFile = File(baseDir, "$fileName.tmp")
             tempFile.writeText(jsonString)
             if (tempFile.exists()) {
                 if (storageFile.exists()) {
@@ -210,6 +214,18 @@ class BornoSuggestionChoiceRepository internal constructor(private val baseDir: 
 
     companion object {
         const val MIN_RAW_LENGTH = 0
+        private const val DEFAULT_FILE_NAME = "borno_suggestion_choices.json"
+        private const val PHONETIC_FILE_NAME = "borno_phonetic_suggestion_choices.json"
+
+        @Volatile
+        private var phoneticInstance: BornoSuggestionChoiceRepository? = null
+
+        /** Separate store for the original বর্ণ ফোনেটিক layout, so Borno+ choices never mix with it. */
+        fun getPhoneticInstance(context: Context): BornoSuggestionChoiceRepository {
+            return phoneticInstance ?: synchronized(this) {
+                phoneticInstance ?: BornoSuggestionChoiceRepository(context.applicationContext, PHONETIC_FILE_NAME).also { phoneticInstance = it }
+            }
+        }
 
         @Volatile
         private var instance: BornoSuggestionChoiceRepository? = null

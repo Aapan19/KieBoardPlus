@@ -291,11 +291,10 @@ class KiebordService : InputMethodService() {
         (transliterationManager as? GenericTransliterationManager)?.let { mgr ->
             mgr.keepRawProvider = { isTypingEnglishInBorno() }
             mgr.suggestionChoiceProvider = { raw ->
-                if (::bornoSuggestionChoiceRepo.isInitialized &&
-                    preferencesState.bornoRememberSuggestionChoice &&
-                    activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+                if (::bornoSuggestionChoiceRepo.isInitialized && ::phoneticSuggestionChoiceRepo.isInitialized &&
+                    preferencesState.bornoRememberSuggestionChoice
                 ) {
-                    bornoSuggestionChoiceRepo.getChoice(raw)
+                    choiceRepoForActiveLayout()?.getChoice(raw)
                 } else null
             }
         }
@@ -325,6 +324,15 @@ class KiebordService : InputMethodService() {
     }
     private lateinit var userDictionaryRepo: UserDictionaryRepository
     private lateinit var bornoSuggestionChoiceRepo: BornoSuggestionChoiceRepository
+    /** Remembered choices of the original বর্ণ ফোনেটিক layout, kept apart from Borno+. */
+    private lateinit var phoneticSuggestionChoiceRepo: BornoSuggestionChoiceRepository
+
+    /** The choice store of the active layout: Borno+ and the original বর্ণ ফোনেটিক each have their own. */
+    private fun choiceRepoForActiveLayout(): BornoSuggestionChoiceRepository? = when (activeLayout.id) {
+        KiebordPreferences.LAYOUT_BN_BORNO -> bornoSuggestionChoiceRepo
+        KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC -> phoneticSuggestionChoiceRepo
+        else -> null
+    }
     private lateinit var personalDictionaryRepo: PersonalDictionaryRepository
     private lateinit var languagePackRepo: LanguagePackRepository
     private lateinit var layoutRepo: LayoutRepository
@@ -567,6 +575,7 @@ class KiebordService : InputMethodService() {
         clipboardManager.screenshotWatcher()?.start()
         userDictionaryRepo = UserDictionaryRepository.getInstance(this)
         bornoSuggestionChoiceRepo = BornoSuggestionChoiceRepository.getInstance(this)
+        phoneticSuggestionChoiceRepo = BornoSuggestionChoiceRepository.getPhoneticInstance(this)
         personalDictionaryRepo = PersonalDictionaryRepository.getInstance(this)
         voiceInputManager = VoiceInputManager(this).apply {
             onPartialResult = { text ->
@@ -1032,7 +1041,7 @@ class KiebordService : InputMethodService() {
                     onSetMapping = ::openPersonalDictionaryForMapping,
                     onUnlearnWord = { word ->
                         userDictionaryRepo.unlearnWord(word)
-                        val removedChoice = bornoSuggestionChoiceRepo.unlearnWord(word)
+                        val removedChoice = (choiceRepoForActiveLayout() ?: bornoSuggestionChoiceRepo).unlearnWord(word)
                         if (removedChoice) {
                             val translitMgr = getTransliterationManager()
                             (translitMgr as? GenericTransliterationManager)?.refreshComposing()
@@ -4186,12 +4195,12 @@ class KiebordService : InputMethodService() {
         if (canLearnFromCurrentEditor() &&
             !candidate.isEnglishCandidate &&
             preferencesState.bornoRememberSuggestionChoice &&
-            activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO &&
+            choiceRepoForActiveLayout() != null &&
             translitMgr.isComposing
         ) {
             val raw = translitMgr.currentRawInput.trim()
             if (raw.length > BornoSuggestionChoiceRepository.MIN_RAW_LENGTH && candidateText.isNotEmpty() && candidateText != raw) {
-                bornoSuggestionChoiceRepo.recordChoice(raw, candidateText)
+                choiceRepoForActiveLayout()?.recordChoice(raw, candidateText)
             }
         }
         if (translitMgr.isComposing) {
@@ -4418,13 +4427,14 @@ class KiebordService : InputMethodService() {
 
     private fun markLearnedCandidates(candidates: List<SuggestionCandidate>): List<SuggestionCandidate> {
         val checkLearnedWords = preferencesState.learnedWordsEnabled
-        val checkBornoChoices = preferencesState.bornoRememberSuggestionChoice && activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO
+        val choiceRepo = choiceRepoForActiveLayout()
+        val checkBornoChoices = preferencesState.bornoRememberSuggestionChoice && choiceRepo != null
         if (!checkLearnedWords && !checkBornoChoices) return candidates
 
         return candidates.map { cand ->
             if (cand.isLearned) cand else {
                 val isLearnedInDict = checkLearnedWords && userDictionaryRepo.isLearned(cand.text)
-                val isLearnedInChoice = checkBornoChoices && bornoSuggestionChoiceRepo.isChoiceWord(cand.text)
+                val isLearnedInChoice = checkBornoChoices && choiceRepo!!.isChoiceWord(cand.text)
                 cand.copy(isLearned = isLearnedInDict || isLearnedInChoice)
             }
         }
@@ -4456,6 +4466,105 @@ class KiebordService : InputMethodService() {
         })
     }
 
+    /** Suggestions for Avro and the original বর্ণ ফোনেটিক. Same behaviour as the upstream project (JayedAhsan/Kiebord). */
+    private fun buildOriginalPhoneticSuggestions(raw: String, translit: String): List<SuggestionCandidate> {
+        val isPhonetic = activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC
+        val primaryWord = if (translit.isNotEmpty() && !containsLatinText(translit)) translit else ""
+        val list = mutableListOf<SuggestionCandidate>()
+
+        val personalShortcuts = if (raw.isNotBlank()) personalDictionaryRepo.getShortcutMatches(raw, "bn") else emptyList()
+        if (personalShortcuts.isNotEmpty()) {
+            for (entry in personalShortcuts) {
+                if (list.none { it.text == entry.word }) {
+                    list.add(SuggestionCandidate(text = entry.word, isPrimary = list.isEmpty(), rawInput = raw, isLearned = true))
+                }
+            }
+            if (list.none { it.text == raw }) {
+                list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
+            }
+        } else if (preferencesState.bengaliShowRawInputCandidate && raw.isNotBlank()) {
+            list.add(SuggestionCandidate(text = raw, isPrimary = false, rawInput = raw))
+        }
+
+        val isRememberedChoice = preferencesState.bornoRememberSuggestionChoice && isPhonetic &&
+            phoneticSuggestionChoiceRepo.hasChoice(raw)
+
+        if (primaryWord.isNotEmpty() && list.none { it.text == primaryWord }) {
+            list.add(SuggestionCandidate(text = primaryWord, isPrimary = list.none { it.isPrimary }, rawInput = raw, isLearned = isRememberedChoice))
+        }
+
+        if (isRememberedChoice && NativeEngine.isAvailable()) {
+            val defaultTranslit = NativeEngine.transliterate(activeLayout.id, raw)
+            if (defaultTranslit.isNotEmpty() && defaultTranslit != primaryWord && !containsLatinText(defaultTranslit) && list.none { it.text == defaultTranslit }) {
+                list.add(SuggestionCandidate(text = defaultTranslit, isPrimary = false, rawInput = raw))
+            }
+        }
+
+        val personalPrefixes = (if (raw.isNotBlank()) personalDictionaryRepo.getPrefixMatches(raw, "bn", 3) else emptyList()) +
+            (if (primaryWord.isNotEmpty()) personalDictionaryRepo.getPrefixMatches(primaryWord, "bn", 3) else emptyList())
+        for (entry in personalPrefixes) {
+            if (list.size < 12 && list.none { it.text == entry.word }) {
+                list.add(SuggestionCandidate(text = entry.word, isPrimary = false, isLearned = true))
+            }
+        }
+
+        if (preferencesState.phoneticAutoCorrect) {
+            val literalTranslit = if (NativeEngine.isAvailable()) NativeEngine.transliterate(activeLayout.id, raw) else raw
+            if (literalTranslit.isNotEmpty() && literalTranslit != primaryWord && !containsLatinText(literalTranslit)) {
+                list.add(SuggestionCandidate(text = literalTranslit, isPrimary = false, rawInput = raw))
+            }
+        }
+
+        val phoneticAlts = if (raw.isNotBlank() && isPhonetic) {
+            NativeEngine.queryTransliterationAlternatives(activeLayout.id, raw)
+                .filter { it.isNotEmpty() && it != primaryWord && !containsLatinText(it) }
+        } else emptyList()
+
+        if (preferencesState.learnedWordsEnabled) {
+            val learnedCandidates = mutableListOf<String>()
+            if (primaryWord.isNotEmpty()) {
+                learnedCandidates.addAll(userDictionaryRepo.getCompletions(primaryWord, 5) { !containsLatinText(it) })
+            }
+            for (alt in phoneticAlts) {
+                if (userDictionaryRepo.isLearned(alt)) learnedCandidates.add(alt)
+                learnedCandidates.addAll(userDictionaryRepo.getCompletions(alt, 2) { !containsLatinText(it) })
+            }
+            for (w in learnedCandidates.distinct()) {
+                if (w != primaryWord && list.size < 12 && list.none { it.text == w }) {
+                    list.add(SuggestionCandidate(text = w, isPrimary = false))
+                }
+            }
+        }
+
+        val hasComplexKarLower = raw.contains("ou", ignoreCase = true) ||
+            raw.contains("oi", ignoreCase = true) ||
+            (raw.contains("ri") && !raw.contains("rri"))
+        for ((idx, alt) in phoneticAlts.withIndex()) {
+            if (list.size < 12 && list.none { it.text == alt }) {
+                val isLearned = userDictionaryRepo.isLearned(alt)
+                val isDirectComplexKarAlt = hasComplexKarLower && idx == 0
+                val isDictWord = isLearned || isDirectComplexKarAlt || NativeEngine.isDictionaryWord(alt, "bn")
+                if (isDictWord) list.add(SuggestionCandidate(text = alt, isPrimary = false))
+            }
+        }
+
+        if (primaryWord.isNotEmpty() && list.size < 12) {
+            val dictMatches = if (preferencesState.bengaliSmartPhonetic && isPhonetic) {
+                NativeEngine.querySuggestions(primaryWord, activeLayout.id, 12)
+            } else {
+                NativeEngine.querySuggestions(primaryWord, "bn_exact", 12)
+            }.filter { it != primaryWord && !containsLatinText(it) }
+            for (match in dictMatches) {
+                if (list.size < 12 && list.none { it.text == match }) {
+                    list.add(SuggestionCandidate(text = match, isPrimary = false))
+                }
+            }
+        }
+
+        insertEmojiSuggestions(list, raw)
+        return filterAndMarkCandidates(list.take(12))
+    }
+
     private fun updateSuggestions(knownNotInWord: Boolean = false) {
         val editorInfo = currentEditorInfoState ?: currentInputEditorInfo
         if (!preferencesState.suggestionsEnabled || activeLayout.noSuggestions || primaryAlphaLayout.noSuggestions ||
@@ -4485,6 +4594,15 @@ class KiebordService : InputMethodService() {
                 val translit = if (typingEnglish) {
                     (translitMgr as? GenericTransliterationManager)?.transliterationFor(raw).orEmpty()
                 } else translitMgr.currentTransliteration
+
+                // Avro and the original বর্ণ ফোনেটিক (without Multilingual Typing) suggest exactly like the
+                // upstream project; none of the Borno+ extras apply to them.
+                if (activeLayout.id == KiebordPreferences.LAYOUT_BN_AVRO ||
+                    (activeLayout.id == KiebordPreferences.LAYOUT_BN_BORNO_PHONETIC && !preferencesState.multilingualTyping)
+                ) {
+                    activeSuggestions = buildOriginalPhoneticSuggestions(raw, translitMgr.currentTransliteration)
+                    return
+                }
 
                 // Borno+ has the extra word lists and corrections. The original বর্ণ ফোনেটিক only joins in the
                 // English/Bangla suggestion style while Multilingual Typing is on.

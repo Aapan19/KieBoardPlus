@@ -259,7 +259,9 @@ pub fn get_or_build_phonetic_index(
     let cache_lock = PHONETIC_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
     // Share a single PhoneticIndex across Bengali phonetic layouts using identical key mappings
     let id = match transliterator.id() {
-        "bn_borno" | "bn_avro" => "bn_phonetic",
+        // Borno+ has its own enhanced engine, so it must not share an index with the original engines.
+        "bn_borno" => "bn_borno_plus_phonetic",
+        "bn_borno_phonetic" | "bn_avro" => "bn_phonetic",
         other => other,
     };
 

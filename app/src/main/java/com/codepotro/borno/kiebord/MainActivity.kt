@@ -765,6 +765,7 @@ fun KiebordSettingsApp(
                             onDeleteLearnedWords = {
                                 UserDictionaryRepository.getInstance(context).clearAll()
                                 BornoSuggestionChoiceRepository.getInstance(context).clearAll()
+                                BornoSuggestionChoiceRepository.getPhoneticInstance(context).clearAll()
                             },
                             onUpdateGestureTyping = { enabled ->
                                 scope.launch { preferencesRepo.updateGestureTypingEnabled(enabled) }
