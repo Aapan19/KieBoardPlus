@@ -22,6 +22,7 @@ on:
       - feature/translator
       - feature/editions
       - feature/size-reduction
+      - feature/borno-ri-priority-16-suggestions
   workflow_dispatch:
 
 permissions:
