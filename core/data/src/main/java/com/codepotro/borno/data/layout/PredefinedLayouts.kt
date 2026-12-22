@@ -368,7 +368,7 @@ object PredefinedLayouts {
         id = "bn_borno",
         name = "Borno+",
         displayName = "Borno+",
-        description = "(ami → আমি) with Enhanced Suggestions.",
+        description = "Experimental (phonetic)",
         language = "bn",
         flag = LayoutFlags.NO_AUTO_CAPITALIZATION,
         symbolsLayout = BengaliBornoSymbols,
