@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - release/1.0.2
       - feature/borno-plus-label
       - feature/borno-ri-engine
       - feature/orig-engines

@@ -472,7 +472,7 @@ fun AboutScreen(
             )
 
             Text(
-                text = "Version 1.0.1",
+                text = "Version ${com.codepotro.borno.kiebord.BuildConfig.VERSION_NAME}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = colors.textSecondary,
